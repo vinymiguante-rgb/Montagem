@@ -92,7 +92,8 @@ const CORES=["#f4a261","#e76f51","#2a9d8f","#e9c46a","#8ecae6","#b5179e","#90be6
 const STATUS=["Almoçando","No banheiro","Ocupado","Sem sinal","Buscando material","Disponível"];
 const FUNCOES_BASE=["Técnico","Montador","Líder","Eletricista"];
 const PRIO={alta:"Altíssima",media:"Média",baixa:"Baixa"};
-const NOMES={montagem:"Montagem",desmontagem:"Desmontagem",pendencias:"Pendências",trofeus:"🏆 Troféus",materiais:"Materiais",modelos:"Modelos"};
+const NOMES={montagem:"Montagem",desmontagem:"Desmontagem",pendencias:"Pendências",trofeus:"🏆 Troféus",materiais:"Materiais",modelos:"Modelos",onde:"📍 Onde está"};
+const ZONAS_PADRAO=["House","Plantão","Painel 3","Cúpula 2"];
 // Tarefas do app antigo (evento 3X3). Ids fixos (old-1..6) para não duplicar se importar de novo.
 const ANTIGAS=[
   {texto:"Recolher FIBRAS e sistemas",prio:"alta",dif:1},
@@ -105,7 +106,8 @@ const ANTIGAS=[
 
 let user=null, listening=false, pronto=false, pendingDel=null, pendingFoto=null, pendingFotoEv=null, draftCor=null;
 let editando=false, pendRender=false;
-let S={pe:{},ev:{},mo:{},tk:{},mat:{}};
+let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{}};
+let watchId=null, autoGps=false;
 let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null};
 
 const $=s=>document.querySelector(s);
@@ -174,6 +176,7 @@ function ouvir(){
   onSnapshot(collection(db,"mo"),s=>{S.mo={};s.forEach(d=>S.mo[d.id]=d.data());render();},erro);
   onSnapshot(collection(db,"tk"),s=>{S.tk={};s.forEach(d=>S.tk[d.id]=d.data());render();},erro);
   onSnapshot(collection(db,"mat"),s=>{S.mat={};s.forEach(d=>S.mat[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"pos"),s=>{S.pos={};s.forEach(d=>S.pos[d.id]=d.data());render();},erro);
 }
 
 onAuthStateChanged(auth,u=>{
@@ -185,6 +188,14 @@ onAuthStateChanged(auth,u=>{
 // Enquanto você digita num formulário, não redesenha a tela (senão o texto some)
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#app"))editando=true;});
 document.addEventListener("change",e=>{
+  if(e.target.dataset&&e.target.dataset.mv){
+    // Troca de zona salva na hora; não precisa redesenhar a tela inteira
+    editando=false;
+    setDoc(doc(db,"pos",`${view.ev}__${e.target.dataset.mv}`),{evId:view.ev,uid:e.target.dataset.mv,zona:e.target.value},{merge:true})
+      .then(()=>toast("Zona atualizada"))
+      .catch(err=>toast("Erro: "+err.code));
+    return;
+  }
   if(e.target.closest&&e.target.closest("#app")&&e.target.type!=="file") editando=true;
 });
 
@@ -200,6 +211,7 @@ function render(){
   }
   if(!pronto){A.innerHTML=`<div class="hero"><p class="mut">Carregando...</p></div>`;return;}
   if(!S.pe[user.uid]||view.perfil){A.innerHTML=formPerfil();return;}
+  if(view.tela==="evento"&&view.ev&&!autoGps&&watchId===null&&posDe(user.uid).compartilha){autoGps=true;iniciarGPS();}
   A.innerHTML=cabecalho()+(view.tela==="home"?telaHome():telaEvento());
 }
 
@@ -313,6 +325,7 @@ function formEvento(id){
     <label>Nome</label><input id="eNome" type="text" value="${esc(e.nome||"")}">
     <label>Local</label><input id="eLocal" type="text" value="${esc(e.local||"")}">
     <label>Informações</label><textarea id="eInfo" rows="3">${esc(e.info||"")}</textarea>
+    <label>Zonas do evento (uma por linha)</label><textarea id="eZonas" rows="4">${esc((e.zonas||ZONAS_PADRAO).join("\n"))}</textarea>
     <label>Foto do evento (opcional)</label><input id="eFoto" type="file" accept="image/*">
     <div class="row" style="margin-top:12px"><button data-a="salvarEv" data-id="${id||""}">Salvar evento</button></div></div>`;
 }
@@ -326,6 +339,7 @@ async function salvarEv(id){
     nome,
     local:$("#eLocal").value.trim(),
     info:$("#eInfo").value.trim(),
+    zonas:$("#eZonas")?.value.split("\n").map(s=>s.trim()).filter(Boolean)||ZONAS_PADRAO,
     foto:pendingFotoEv??atual.foto??null
   });
   pendingFotoEv=null;
@@ -348,7 +362,8 @@ function telaEvento(){
     pendencias:telaPend,
     trofeus:telaTrofeus,
     materiais:telaMat,
-    modelos:telaModelos
+    modelos:telaModelos,
+    onde:telaOnde
   };
   return h+(telas[view.aba]||telas.montagem)();
 }
@@ -462,6 +477,74 @@ function telaTrofeus(){
     h+=`<div class="card"><h3>${esc(f)}</h3><div>🏆 ${esc(nomeDe(top))}: <b>${p[top]||0} pt</b></div></div>`;
   });
   return h;
+}
+
+function zonasDo(){
+  const z=S.ev[view.ev]?.zonas;
+  return z?.length?z:ZONAS_PADRAO;
+}
+const posDe=uid=>S.pos[`${view.ev}__${uid}`]||{};
+
+function agoraHa(t){
+  if(!t) return "";
+  const m=Math.round((Date.now()-t)/60000);
+  return m<1?"agora":m<60?`há ${m} min`:`há ${Math.round(m/60)} h`;
+}
+
+function zonaSelect(uid,zs){
+  const atual=posDe(uid).zona||"";
+  return `<select data-mv="${uid}" style="width:auto;min-width:140px">${["",...zs].map(z=>`<option value="${esc(z)}"${z===atual?" selected":""}>${z?esc(z):"— sem zona —"}</option>`).join("")}</select>`;
+}
+
+function telaOnde(){
+  const zs=zonasDo();
+  const ps=pessoas();
+  const grupos={}; zs.forEach(z=>grupos[z]=[]); grupos["Sem zona"]=[];
+  ps.forEach(([uid,p])=>{
+    const z=posDe(uid).zona;
+    grupos[z&&zs.includes(z)?z:"Sem zona"].push([uid,p]);
+  });
+  let h=`<div class="card"><b>Minha posição agora</b>
+      <div class="row" style="margin-top:8px">${zonaSelect(user.uid,zs)}</div>
+      <div class="row" style="margin-top:10px"><button class="${watchId!==null?"perigo":""}" data-a="toggleGps">${watchId!==null?"Parar de compartilhar localização":"Compartilhar minha localização"}</button></div>
+      <p><small class="mut">A localização só é enviada com esta página aberta e o compartilhamento ligado. Dentro de galpão o GPS pode errar alguns metros.</small></p></div>`;
+  Object.entries(grupos).forEach(([z,lista])=>{
+    h+=`<div class="card"><div class="tt"><b>${esc(z)}</b><span class="qtd">${lista.length}</span></div>
+      <div style="margin-top:6px">${lista.map(([uid,p])=>{
+        const q=posDe(uid);
+        return `<div class="row" style="padding:5px 0">${avatar(p,32)}
+          <span style="flex:1">${esc(p.nome)}${q.lat?`<br><small class="mut">${agoraHa(q.em)} · precisão ${q.prec||"?"} m</small>`:""}</span>
+          ${q.lat?`<a href="https://maps.google.com/?q=${q.lat},${q.lng}" target="_blank" rel="noopener">mapa ↗</a>`:""}</div>`;
+      }).join("")||`<small class="mut">Ninguém nesta zona</small>`}</div></div>`;
+  });
+  if(isAdmin()){
+    h+=`<div class="card"><b>Dividir a equipe</b>
+      <p><small class="mut">Escolha a zona de cada pessoa. Muda na hora para todo mundo.</small></p>
+      ${ps.map(([uid,p])=>`<div class="row" style="padding:5px 0">${avatar(p,28)}<span style="flex:1">${esc(p.nome)}</span>${zonaSelect(uid,zs)}</div>`).join("")||`<small class="mut">Cadastre a equipe primeiro.</small>`}</div>`;
+  }
+  return h;
+}
+
+function pararGPS(){
+  if(watchId!==null){ navigator.geolocation.clearWatch(watchId); watchId=null; }
+}
+
+function iniciarGPS(){
+  if(!navigator.geolocation){ toast("Este aparelho não tem GPS disponível"); return false; }
+  if(!view.ev) return false;
+  const ev=view.ev, ref=doc(db,"pos",`${ev}__${user.uid}`);
+  let ultimo=0;
+  watchId=navigator.geolocation.watchPosition(p=>{
+    const agora=Date.now();
+    if(agora-ultimo<20000) return;
+    ultimo=agora;
+    setDoc(ref,{evId:ev,uid:user.uid,lat:p.coords.latitude,lng:p.coords.longitude,prec:Math.round(p.coords.accuracy),em:agora},{merge:true}).catch(()=>{});
+  },err=>{
+    toast("Localização: "+err.message);
+    setDoc(ref,{compartilha:false},{merge:true}).catch(()=>{});
+    pararGPS(); render();
+  },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+  return true;
 }
 
 function parseLinha(l){
@@ -630,6 +713,19 @@ document.addEventListener("click",async e=>{
         corNova=v;
         document.querySelectorAll('[data-a="qCor"]').forEach(s=>s.classList.toggle("on",s.dataset.v===v));
         break;
+      case "toggleGps": {
+        const ref=doc(db,"pos",`${view.ev}__${user.uid}`);
+        if(watchId!==null){
+          pararGPS();
+          await setDoc(ref,{compartilha:false},{merge:true});
+          toast("Localização desligada");
+        } else if(iniciarGPS()){
+          await setDoc(ref,{compartilha:true},{merge:true});
+          toast("Compartilhando localização");
+        }
+        render();
+        break;
+      }
       case "addPessoa": await addPessoa(); break;
       case "delPessoa": await duploToque("pe",id); break;
     }
