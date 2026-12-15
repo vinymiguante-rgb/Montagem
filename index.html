@@ -19,11 +19,13 @@ small,.mut{color:var(--mut);font-size:13px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .topbar{position:sticky;top:0;z-index:5;background:rgba(13,15,20,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);margin:0 -14px;padding:10px 14px}
 input,select,textarea,button{font:inherit;color:var(--txt)}
-input[type=text],input[type=number],input[type=email],select,textarea{width:100%;background:#0f1218;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:4px 0;outline:none}
+input[type=text],input[type=number],input[type=email],select,textarea{width:100%;background:#0f1218;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:4px 0;outline:none;font-size:16px}
 input:focus,select:focus,textarea:focus{border-color:var(--acc)}
 select{width:auto;flex:1;min-width:130px}
 textarea{resize:vertical}
-button{background:var(--acc);border:0;border-radius:12px;color:#fff;padding:10px 14px;cursor:pointer;font-weight:600;font-size:15px;transition:transform .05s,opacity .15s}
+button{background:var(--acc);border:0;border-radius:12px;color:#fff;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;font-size:15px;transition:transform .05s,opacity .15s;-webkit-tap-highlight-color:transparent}
+.chip{min-height:34px;-webkit-tap-highlight-color:transparent}
+@media(max-width:420px){.wrap{padding:10px 10px 96px}.card{padding:12px;border-radius:14px}.t{padding:10px}}
 button:active{transform:scale(.97)}
 button.big{width:100%;padding:14px;font-size:17px}
 button.sec{background:#2a3042;color:var(--txt)}
@@ -108,7 +110,7 @@ let user=null, listening=false, pronto=false, pendingDel=null, pendingFoto=null,
 let editando=false, pendRender=false;
 let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{}};
 let watchId=null, autoGps=false;
-let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null};
+let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null,filtro:"todas"};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -399,6 +401,7 @@ function cartaoTk([id,t]){
       <button class="sec" data-a="participar" data-id="${id}">${participa?"Sair":"Eu vou"}</button>
       ${pode?`<button data-a="feito" data-id="${id}">${t.feito?"Desmarcar":"Concluir"}</button>`:""}
       ${isAdmin()&&!editRes?`<button class="ghost" data-a="editResp" data-id="${id}">Pessoas</button>`:""}
+      ${isAdmin()?`<button class="ghost" data-a="mover" data-id="${id}" data-v="-1" title="Subir">↑</button><button class="ghost" data-a="mover" data-id="${id}" data-v="1" title="Descer">↓</button>`:""}
       ${isAdmin()?`<button class="perigo" data-a="delTk" data-id="${id}">Remover</button>`:""}
     </div></div>`;
 }
@@ -415,12 +418,22 @@ function formTarefa(f){
     <button data-a="addTk" data-v="${f}">Adicionar tarefa</button></div>`;
 }
 
+function filtrar(l){
+  return view.filtro==="minhas"?l.filter(([,t])=>(t.resps||[]).includes(user.uid)):l;
+}
+
+function filtroChips(){
+  return `<div class="row wrap" style="margin:8px 0">${[["todas","Todas"],["minhas","Minhas"]].map(([k,n])=>`<span class="chip${view.filtro===k?" on":""}" data-a="filtro" data-v="${k}">${n}</span>`).join("")}</div>`;
+}
+
 function telaTarefas(fase){
-  const l=tarefasDo(view.ev,fase);
-  const feitos=l.filter(([,t])=>t.feito).length;
-  const pct=l.length?Math.round(feitos/l.length*100):0;
-  let h=`<div class="progress"><span style="width:${pct}%"></span></div><small class="mut">${feitos} de ${l.length} concluída(s) · ${pct}%</small>`;
-  h+=l.map(cartaoTk).join("")||`<p class="vazio">Nenhuma tarefa ainda.</p>`;
+  const todas=tarefasDo(view.ev,fase);
+  const l=filtrar(todas);
+  const feitos=todas.filter(([,t])=>t.feito).length;
+  const pct=todas.length?Math.round(feitos/todas.length*100):0;
+  let h=`<div class="progress"><span style="width:${pct}%"></span></div><small class="mut">${feitos} de ${todas.length} concluída(s) · ${pct}%</small>`;
+  h+=filtroChips();
+  h+=l.map(cartaoTk).join("")||`<p class="vazio">${view.filtro==="minhas"?"Nenhuma tarefa sua aqui.":"Nenhuma tarefa ainda."}</p>`;
   if(isAdmin()&&fase==="desmontagem"&&!S.tk["old-1"]){
     h+=`<div class="card"><b>Importar tarefas antigas</b>
       <p><small>Traz as 6 tarefas de desmontagem do app antigo (evento 3X3) para este evento. Pode clicar só uma vez.</small></p>
@@ -452,8 +465,8 @@ async function importarAntigas(){
 }
 
 function telaPend(){
-  const l=tarefasDo(view.ev).filter(([,t])=>!t.feito);
-  return l.map(cartaoTk).join("")||`<p class="vazio">Tudo concluído! 🎉</p>`;
+  const l=filtrar(tarefasDo(view.ev).filter(([,t])=>!t.feito));
+  return filtroChips()+(l.map(cartaoTk).join("")||`<p class="vazio">Tudo concluído! 🎉</p>`);
 }
 
 function pontos(){
@@ -475,6 +488,16 @@ function telaTrofeus(){
   Object.entries(porFunc).forEach(([f,us])=>{
     const top=[...us].sort((a,b)=>(p[b]||0)-(p[a]||0))[0];
     h+=`<div class="card"><h3>${esc(f)}</h3><div>🏆 ${esc(nomeDe(top))}: <b>${p[top]||0} pt</b></div></div>`;
+  });
+  h+=`<div class="hero"><h3>Por evento</h3><small class="mut">Pontos conquistados em cada evento.</small></div>`;
+  Object.entries(S.ev).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||"")).forEach(([evId,e])=>{
+    const pev={};
+    Object.values(S.tk).forEach(t=>{
+      if(t.evId===evId&&t.feito) (t.resps||[]).forEach(u=>pev[u]=(pev[u]||0)+1);
+    });
+    const ranking=Object.entries(pev).sort((a,b)=>b[1]-a[1]);
+    h+=`<div class="card"><b>${esc(e.nome)}</b>${ranking.length?ranking.map(([u,n],i)=>`<div class="row" style="justify-content:space-between;padding:4px 0">
+        <span>${i===0?"🏆 ":`${i+1}º `}${esc(nomeDe(u))}</span><b>${n} pt</b></div>`).join(""):`<p><small class="mut">Nenhuma tarefa concluída ainda.</small></p>`}</div>`;
   });
   return h;
 }
@@ -724,6 +747,17 @@ document.addEventListener("click",async e=>{
           toast("Compartilhando localização");
         }
         render();
+        break;
+      }
+      case "filtro": view.filtro=v; render(); break;
+      case "mover": {
+        const t=S.tk[id];
+        if(!t) break;
+        const lista=tarefasDo(view.ev,t.fase).map(([k])=>k);
+        const i=lista.indexOf(id), j=i+(+v);
+        if(i<0||j<0||j>=lista.length) break;
+        [lista[i],lista[j]]=[lista[j],lista[i]];
+        await Promise.all(lista.map((k,idx)=>atualizar("tk",k,{ordem:idx+1})));
         break;
       }
       case "addPessoa": await addPessoa(); break;
