@@ -69,6 +69,24 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 .evhero img{width:100%;max-height:230px;object-fit:cover;display:block}
 .evhero .in{padding:14px}
 .vazio{color:var(--mut);text-align:center;padding:20px 0}
+.faixa{background:linear-gradient(135deg,#1d4ed8 0%,#7c3aed 55%,#db2777 100%);border-radius:20px;padding:20px 18px;margin:6px 0 14px;box-shadow:0 14px 34px rgba(59,130,246,.25);color:#fff}
+.faixa small{opacity:.85;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}
+.faixa h1{font-size:26px;margin:6px 0 4px}
+.faixa p{margin:0;opacity:.92;font-size:15px}
+.faixa-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.faixa-stats span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.secao{font-size:18px;margin:18px 2px 6px}
+.pasta{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:12px 0;padding:0 12px 8px}
+.pasta summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-weight:700;font-size:16px}
+.pasta summary::-webkit-details-marker{display:none}
+.podio{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:12px 0 4px}
+.pod{display:flex;flex-direction:column;align-items:center;flex:1;max-width:160px;text-align:center}
+.pod-av{margin-bottom:6px}
+.pod small{color:var(--mut)}
+.pod-base{width:100%;margin-top:8px;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(180deg,#334155,#1e293b)}
+.pos1 .pod-base{background:linear-gradient(180deg,#facc15,#b45309)}
+.pos2 .pod-base{background:linear-gradient(180deg,#cbd5e1,#64748b)}
+.pos3 .pod-base{background:linear-gradient(180deg,#fb923c,#9a3412)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2433;border:1px solid var(--line);padding:11px 16px;border-radius:12px;z-index:9;max-width:90%;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 a{color:#8ab4ff}
 </style>
@@ -223,8 +241,8 @@ function cabecalho(){
     <div style="flex:1;min-width:120px"><b>${esc(p.nome)}</b><br><small>${esc(p.funcao||"Sem função")} · ${esc(p.status||"Disponível")}</small></div>
     <button class="ghost" data-a="perfil">Perfil</button>
     <button class="ghost" data-a="sair">Sair</button></div></div>
-    <div class="row wrap" style="margin-top:10px">${STATUS.map(s=>`<span class="chip${p.status===s?" on":""}" data-a="status" data-v="${esc(s)}">${esc(s)}</span>`).join("")}</div>
-    <div class="row" style="margin-top:6px"><input id="stTexto" type="text" placeholder="Outro status (texto livre)"><button class="sec" data-a="statusTexto">Definir</button></div>
+    ${view.tela==="evento"?`<div class="row wrap" style="margin-top:10px">${STATUS.map(s=>`<span class="chip${p.status===s?" on":""}" data-a="status" data-v="${esc(s)}">${esc(s)}</span>`).join("")}</div>
+    <div class="row" style="margin-top:6px"><input id="stTexto" type="text" placeholder="Outro status (texto livre)"><button class="sec" data-a="statusTexto">Definir</button></div>`:""}
     ${view.tela!=="home"?`<div style="margin-top:10px"><button class="ghost" data-a="home">← Eventos</button></div>`:""}`;
 }
 
@@ -277,7 +295,14 @@ async function salvarPerfil(){
 
 function telaHome(){
   const evs=Object.entries(S.ev).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
-  let h=`<div class="hero"><h2>Eventos</h2></div>`;
+  const primeiro=(meuPe().nome||"").split(" ")[0];
+  let h=`<div class="faixa">
+      <small>Montagem do Evento</small>
+      <h1>Bem-vindo${primeiro?`, ${esc(primeiro)}`:""}!</h1>
+      <p>Eventos, tarefas e a equipe em um lugar só.</p>
+      <div class="faixa-stats"><span>${evs.length} evento(s)</span><span>${pessoas().length} na equipe</span></div>
+    </div>
+    <h2 class="secao">Eventos</h2>`;
   h+=evs.length?`<div class="grid">${evs.map(([id,e])=>`<div class="card evcard" data-a="abrirEv" data-id="${id}">
     ${e.foto?`<img src="${e.foto}" alt="">`:""}
     <div class="in"><b>${esc(e.nome)}</b><br><small>${esc(e.local||"")}</small></div></div>`).join("")}</div>`:`<p class="vazio">Nenhum evento ainda.</p>`;
@@ -477,13 +502,27 @@ function pontos(){
   return p;
 }
 
+function podio(geral,p){
+  const top=geral.filter(u=>(p[u]||0)>0).slice(0,3);
+  if(!top.length) return "";
+  const ordem=[top[1],top[0],top[2]].filter(Boolean);
+  const alturas=["90px","120px","72px"];
+  return `<div class="podio">${ordem.map(u=>{
+    const pos=top.indexOf(u);
+    return `<div class="pod pos${pos+1}">
+      <div class="pod-av">${avatar(S.pe[u],pos===0?60:46)}</div>
+      <b>${esc(nomeDe(u))}</b><small>${p[u]} pt</small>
+      <div class="pod-base" style="height:${alturas[pos]}">${pos+1}º</div></div>`;
+  }).join("")}</div>`;
+}
+
 function telaTrofeus(){
   const p=pontos();
   const uids=Object.keys(S.pe);
   const porFunc={};
   uids.forEach(u=>{const f=S.pe[u].funcao||"Sem função";(porFunc[f]=porFunc[f]||[]).push(u);});
   const geral=[...uids].sort((a,b)=>(p[b]||0)-(p[a]||0));
-  let h=`<div class="card"><h3>Ranking geral</h3>${geral.map((u,i)=>`<div class="row" style="justify-content:space-between;padding:4px 0">
+  let h=podio(geral,p)+`<div class="card"><h3>Ranking geral</h3>${geral.map((u,i)=>`<div class="row" style="justify-content:space-between;padding:4px 0">
       <span>${i===0&&(p[u]||0)>0?"🏆 ":""}${esc(nomeDe(u))}</span><b>${p[u]||0} pt</b></div>`).join("")||"<small class='mut'>Sem participantes</small>"}</div>`;
   Object.entries(porFunc).forEach(([f,us])=>{
     const top=[...us].sort((a,b)=>(p[b]||0)-(p[a]||0))[0];
@@ -580,25 +619,37 @@ function parseLinha(l){
 }
 
 function telaMat(){
-  const lista=Object.entries(S.mat).filter(([,m])=>m.evId===view.ev).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+  const lista=Object.entries(S.mat).filter(([,m])=>m.evId===view.ev);
   const tot=lista.reduce((s,[,m])=>s+(m.qtd||0),0);
   const sep=lista.reduce((s,[,m])=>s+Math.min(m.sep||0,m.qtd||0),0);
   const pct=tot?Math.round(sep/tot*100):0;
+  const pastas={};
+  lista.forEach(([id,m])=>{const f=m.fornecedor||"Sem fornecedor"; (pastas[f]=pastas[f]||[]).push([id,m]);});
+  const nomesPastas=Object.keys(pastas).sort((a,b)=>a.localeCompare(b));
   let h=`<div class="progress"><span style="width:${pct}%"></span></div><small class="mut">${sep} de ${tot} separados · ${pct}%</small>`;
-  h+=lista.map(([id,m])=>{
-    const ok=(m.sep||0)>=(m.qtd||0);
-    return `<div class="t ${ok?"ok":""}">
-      <div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${m.sep||0}/${m.qtd||0}</span></div>
-      ${m.link&&/^https:\/\//.test(m.link)?`<div style="margin-top:4px"><a href="${esc(m.link)}" target="_blank" rel="noopener">Abrir lista/PDF ↗</a></div>`:""}
-      <div class="row" style="margin-top:8px">
-        <button data-a="matMais" data-id="${id}">+1 separado</button>
-        <button class="ghost" data-a="matMenos" data-id="${id}">−1</button>
-        ${isAdmin()?`<button class="perigo" data-a="delMat" data-id="${id}">Apagar</button>`:""}
-      </div></div>`;
+  h+=nomesPastas.map(f=>{
+    const itens=pastas[f].sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+    const ps=itens.reduce((s,[,m])=>s+Math.min(m.sep||0,m.qtd||0),0);
+    const pt=itens.reduce((s,[,m])=>s+(m.qtd||0),0);
+    return `<details class="pasta" open><summary><span>📁 ${esc(f)}</span><span class="qtd">${ps}/${pt}</span></summary>
+      ${itens.map(([id,m])=>{
+        const ok=(m.sep||0)>=(m.qtd||0);
+        return `<div class="t ${ok?"ok":""}">
+          <div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${m.sep||0}/${m.qtd||0}</span></div>
+          ${m.link&&/^https:\/\//.test(m.link)?`<div style="margin-top:4px"><a href="${esc(m.link)}" target="_blank" rel="noopener">Abrir lista/PDF ↗</a></div>`:""}
+          <div class="row" style="margin-top:8px">
+            <button data-a="matMais" data-id="${id}">+1 separado</button>
+            <button class="ghost" data-a="matMenos" data-id="${id}">−1</button>
+            ${isAdmin()?`<button class="perigo" data-a="delMat" data-id="${id}">Apagar</button>`:""}
+          </div></div>`;
+      }).join("")}
+    </details>`;
   }).join("")||`<p class="vazio">Sem materiais.</p>`;
   if(isAdmin()){
     h+=`<div class="card"><b>Adicionar materiais</b>
-      <label>Um por linha. Pode colar direto de uma lista. Formatos: "Nome", "Nome;qtd", "Nome - qtd" ou "qtd x Nome"</label>
+      <input id="mtForn" list="fornl" type="text" placeholder="Fornecedor (nome da pasta)" style="margin-top:8px">
+      <datalist id="fornl">${nomesPastas.filter(f=>f!=="Sem fornecedor").map(f=>`<option value="${esc(f)}">`).join("")}</datalist>
+      <label>Um material por linha. Formatos: "Nome", "Nome;qtd", "Nome - qtd" ou "qtd x Nome"</label>
       <textarea id="mtLote" rows="6" placeholder="Cabo XLR;4&#10;Par de PAR LED - 2&#10;3x Tripé"></textarea>
       <label>Link https (opcional, vale para todos)</label>
       <input id="mtLink" type="text" placeholder="https://...">
@@ -614,15 +665,21 @@ async function addMat(){
   if(!linhas.length) return toast("Digite ao menos um material");
   const link=$("#mtLink").value.trim();
   await Promise.all(linhas.map(l=>salvar("mat",crypto.randomUUID(),{
-    evId:view.ev,nome:l.nome,qtd:l.qtd,sep:0,link
+    evId:view.ev,nome:l.nome,qtd:l.qtd,sep:0,link,
+    fornecedor:$("#mtForn").value.trim()||"Sem fornecedor"
   })));
   toast(`${linhas.length} material(is) adicionado(s)`);
 }
 
 async function copiarMat(){
-  const txt=Object.values(S.mat).filter(m=>m.evId===view.ev)
-    .sort((a,b)=>(a.nome||"").localeCompare(b.nome||""))
-    .map(m=>`${m.qtd}x ${m.nome}`).join("\n");
+  const grupos={};
+  Object.values(S.mat).filter(m=>m.evId===view.ev).forEach(m=>{
+    const f=m.fornecedor||"Sem fornecedor";
+    (grupos[f]=grupos[f]||[]).push(m);
+  });
+  const txt=Object.keys(grupos).sort((a,b)=>a.localeCompare(b)).map(f=>
+    `*${f}*\n`+grupos[f].sort((a,b)=>(a.nome||"").localeCompare(b.nome||"")).map(m=>`${m.qtd}x ${m.nome}`).join("\n")
+  ).join("\n\n");
   if(!txt) return toast("Lista vazia");
   try{ await navigator.clipboard.writeText(txt); toast("Lista copiada"); }
   catch(_){ toast("Não consegui copiar. Selecione e copie manualmente."); }
