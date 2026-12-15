@@ -81,6 +81,13 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 .hkrow input.obs{flex:.6}
 .hkrow input.gap{border-color:#f59e0b}
 .hkrow input.ok{border-color:#22c55e}
+.trilha{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;background:var(--bg);padding:8px 0;margin:8px 0 0;white-space:nowrap}
+.trilha a{background:#242a3b;color:#e8edf7;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:13px;text-decoration:none;flex:0 0 auto}
+.secsec{scroll-margin-top:64px;padding-top:4px;border-top:1px solid var(--line);margin-top:10px}
+.hkrow.boa{border-left:3px solid #22c55e;padding-left:4px}
+.hkrow.falha{border-left:3px solid #ef4444;padding-left:4px}
+.stbtn{min-width:36px;font-size:15px;padding:0}
+.stico{min-width:24px;text-align:center}
 .hknum{min-width:34px;max-width:64px;color:#9aa6bf;font-size:12px;text-align:center;line-height:1.2}
 .hkrow input{background:#0f1218;color:#e8edf7}
 .hkrow input::placeholder{color:#6b7591}
@@ -409,18 +416,19 @@ function telaEvento(){
     <div class="in"><h2>${esc(e.nome)}</h2><small>${esc(e.local||"")}</small>${e.info?`<p>${esc(e.info)}</p>`:""}
     ${isAdmin()?`<div style="margin-top:10px"><button class="sec" data-a="editEv">${view.editEv?"Fechar edição":"Editar evento"}</button></div>`:""}</div></div>`;
   if(view.editEv&&isAdmin()) h+=formEvento(id);
-  h+=`<div class="tabs">${Object.keys(NOMES).map(a=>`<button class="${view.aba===a?"on":""}" data-a="aba" data-v="${a}">${NOMES[a]}</button>`).join("")}</div>`;
-  const telas={
-    montagem:()=>telaTarefas("montagem"),
-    desmontagem:()=>telaTarefas("desmontagem"),
-    pendencias:telaPend,
-    trofeus:telaTrofeus,
-    materiais:telaMat,
-    modelos:telaModelos,
-    onde:telaOnde,
-    racks:telaRacks
-  };
-  return h+(telas[view.aba]||telas.montagem)();
+  const secoes=[
+    ["montagem","Montagem",()=>telaTarefas("montagem")],
+    ["desmontagem","Desmontagem",()=>telaTarefas("desmontagem")],
+    ["pendencias","Pendências",telaPend],
+    ["racks","📡 Racks",telaRacks],
+    ["materiais","Materiais",telaMat],
+    ["onde","📍 Onde está",telaOnde],
+    ["trofeus","🏆 Troféus",telaTrofeus],
+    ["modelos","Modelos",telaModelos]
+  ];
+  h+=`<nav class="trilha">${secoes.map(([k,n])=>`<a href="#sec-${k}">${n}</a>`).join("")}</nav>`;
+  h+=secoes.map(([k,n,f])=>`<section id="sec-${k}" class="secsec"><h3 class="secao">${n}</h3>${f()}</section>`).join("");
+  return h;
 }
 
 function tarefasDo(evId,fase){
@@ -647,24 +655,35 @@ function iniciarGPS(){
   return true;
 }
 
-// ===== Racks e CVTs (mapa de hack) =====
-const vazioHk=n=>Array.from({length:n},()=>({dest:"",obs:""}));
-const RACKS=[["L","Rack L"],["R","Rack R"],["E","Rack de energia"]];
-const hkVazio=()=>({racks:{L:vazioHk(24),R:vazioHk(24),E:vazioHk(24)},cvts:[],mfs:[]});
+// ===== Racks, CVTs e MFs (mapa de hack) =====
+const STS=["","ok","falha"];
+const ICO_ST={"":"⚪","ok":"🟢","falha":"🔴"};
+const TXT_ST={"":"não testado","ok":"funciona","falha":"com problema"};
+const vazioHk=n=>Array.from({length:n},()=>({dest:"",obs:"",st:""}));
+const hkVazio=()=>({racks:{},rnomes:{},cvts:[],mfs:[]});
 const hkDo=()=>{
   const d=S.hk[view.ev]||hkVazio();
-  if(!d.racks.E) d.racks.E=vazioHk(24);
+  d.racks=d.racks||{}; d.rnomes=d.rnomes||{}; d.cvts=d.cvts||[]; d.mfs=d.mfs||[];
   return d;
 };
+const rnomeDe=(d,k)=>d.rnomes?.[k]||(k==="E"?"Rack de energia":`Rack ${k}`);
+const racksDo=d=>Object.keys(d.racks||{}).map(k=>[k,rnomeDe(d,k)]);
 const getPath=(d,path)=>path.split(".").reduce((o,k)=>o[k],d);
+const cloneHk=()=>JSON.parse(JSON.stringify(hkDo()));
+const temDest=x=>String(x?.dest||"").trim()!=="";
+const idCampo=p=>p.replace(/\./g,"_");
+const novaChave=(nome,d)=>{
+  const base=nome.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Z0-9]+/g,"_").replace(/^_|_$/g,"")||"HACK";
+  let k=base, n=2;
+  while(d.racks[k]) k=`${base}_${n++}`;
+  return k;
+};
 const caminhosHk=d=>{
-  const L=RACKS.map(([s,n])=>[`racks.${s}`,n]);
+  const L=racksDo(d).map(([k,n])=>[`racks.${k}`,n]);
   d.cvts.forEach((c,i)=>L.push([`cvts.${i}.vias`,c.nome]));
   d.mfs.forEach((m,i)=>L.push([`mfs.${i}.cores`,m.nome]));
   return L;
 };
-const cloneHk=()=>JSON.parse(JSON.stringify(hkDo()));
-const temDest=x=>String(x?.dest||"").trim()!=="";
 
 function setHk(path,val){
   const ev=view.ev;
@@ -695,75 +714,88 @@ async function confirmaAcao(key,fn){
   await fn();
 }
 
-function rodapeHk(path){
-  if(!isAdmin()) return "";
-  const id="cola_"+path.replace(/\./g,"_");
-  return `<details class="pasta" style="margin:10px 0 0"><summary>Colar nomes da lista</summary>
-    <textarea id="${id}" rows="5" placeholder="Uma linha por canal. A primeira linha vai para o canal 1, a segunda para o 2..." style="width:100%;margin-top:6px"></textarea>
-    <div class="row" style="margin-top:8px"><button class="sec" data-a="hkColar" data-v="${path}">Preencher na ordem</button><button data-a="hkAddRow" data-v="${path}">+ Adicionar canal</button></div></details>`;
-}
-
-function linhasHk(path,arr,rotulos){
+function linhasHk(path,arr,rot){
   const adm=isAdmin();
-  return arr.map((c,i)=>`<div class="hkrow">
-      <span class="hknum">${rotulos?esc(rotulos[i]):i+1}</span>
-      ${adm?`<input data-hk="${path}.${i}.dest" value="${esc(c.dest)}" placeholder="Destino" class="${temDest(c)?"ok":"gap"}">
+  return arr.map((c,i)=>{
+    const st=c.st||"";
+    return `<div class="hkrow${st==="ok"?" boa":st==="falha"?" falha":""}">
+      ${adm?`<button class="mini stbtn" data-a="hkStatus" data-v="${path}|${i}" title="${TXT_ST[st]}" aria-label="Status: ${TXT_ST[st]}">${ICO_ST[st]}</button>`:`<span class="stico">${ICO_ST[st]}</span>`}
+      <span class="hknum">${esc(rot?rot[i]:String(i+1))}</span>
+      ${adm?`<input data-hk="${path}.${i}.dest" value="${esc(c.dest)}" placeholder="Destino">
         <input class="obs" data-hk="${path}.${i}.obs" value="${esc(c.obs)}" placeholder="Obs.">
         <button class="mini" data-a="hkMove" data-v="${path}|${i}|-1" aria-label="Subir">▲</button>
         <button class="mini" data-a="hkMove" data-v="${path}|${i}|1" aria-label="Descer">▼</button>
         <button class="mini perigo" data-a="hkDelRow" data-v="${path}|${i}" aria-label="Excluir canal">✕</button>`
-        :`<span class="${temDest(c)?"":"mut"}">${esc(c.dest)||"— pendente —"}${c.obs?` <small class="mut">(${esc(c.obs)})</small>`:""}</span>`}
-    </div>`).join("");
+      :`<span class="${temDest(c)?"":"mut"}">${esc(c.dest)||"— sem destino —"}${c.obs?` <small class="mut">(${esc(c.obs)})</small>`:""}</span>`}
+    </div>`;
+  }).join("");
+}
+
+function rodapeHk(path,d){
+  if(!isAdmin()) return "";
+  const id="cola_"+idCampo(path), sel="cp_"+idCampo(path);
+  const outros=caminhosHk(d).filter(([p])=>p!==path);
+  return `<details class="pasta" style="margin:10px 0 0"><summary>Colar nomes ou copiar de outro hack</summary>
+    <p><small class="mut">Colar nomes: uma linha por canal. A primeira linha vai para o canal 1.</small></p>
+    <textarea id="${id}" rows="4" style="width:100%" placeholder="Cole aqui"></textarea>
+    <div class="row" style="margin-top:8px"><button class="sec" data-a="hkColar" data-v="${path}">Preencher com estes nomes</button><button data-a="hkAddRow" data-v="${path}">+ Adicionar canal</button></div>
+    <p style="margin-top:12px"><small class="mut">Copiar os destinos de outro hack para este, canal por canal (substitui o que está aqui):</small></p>
+    ${outros.length?`<div class="row"><select id="${sel}" style="flex:1">${outros.map(([p,n])=>`<option value="${p}">${esc(n)}</option>`).join("")}</select><button class="sec" data-a="hkCopiarDe" data-v="${path}">Copiar</button></div>`:`<small class="mut">Cadastre outro hack para poder copiar.</small>`}
+  </details>`;
+}
+
+function cardHk(path,titulo,arr,info,delKey,d,rot){
+  const adm=isAdmin();
+  const ok=arr.filter(c=>c.st==="ok").length, falha=arr.filter(c=>c.st==="falha").length;
+  return `<div class="card"><div class="tt"><b>${esc(titulo)}</b><span class="qtd">${arr.filter(temDest).length}/${arr.length}${ok||falha?` · 🟢${ok} 🔴${falha}`:""}</span></div>
+    <small class="mut">${esc(info)}</small>
+    ${linhasHk(path,arr,rot)}
+    ${rodapeHk(path,d)}
+    ${adm?`<div class="row" style="margin-top:10px"><button class="perigo" data-a="hkDelHack" data-v="${delKey}">Excluir ${esc(titulo)}</button></div>`:""}</div>`;
+}
+
+function cardAdicionar(){
+  return `<div class="card"><b>Adicionar hack</b>
+    <p><small class="mut">Escolha o tipo, dê um nome e a quantidade de canais. Você pode colar nomes depois.</small></p>
+    <select id="ahTipo" style="width:100%;margin-top:8px">
+      <option value="rack">Rack</option><option value="energia">Rack de energia</option>
+      <option value="cvt">CVT</option><option value="mf">MF / IMF (multicabo)</option></select>
+    <input id="ahNome" type="text" placeholder="Nome (ex: Rack L, CVT Principal, MF 1)" style="margin-top:6px">
+    <input id="ahQtd" type="number" min="1" max="200" placeholder="Quantos canais? (vazio = 24 rack, 16 CVT, 6 MF)" style="margin-top:4px">
+    <select id="ahBackup" style="width:100%;margin-top:4px"><option value="principal">CVT principal</option><option value="backup">CVT backup</option></select>
+    <input id="ahFibra" type="text" placeholder="Fibra / origem da CVT (opcional)" style="margin-top:4px">
+    <div class="row" style="margin-top:10px"><button data-a="hkAddHack">Adicionar</button></div></div>`;
 }
 
 function telaRacks(){
   const adm=isAdmin(), modo=view.hkModo||"mapa", d=hkDo();
-  const cnt=l=>l.filter(temDest).length;
   const abas=[["mapa","Mapa"],["relatorio","Relatório"]].concat(adm?[["colar","Colar lista"]]:[]);
   const barra=`<div class="row wrap" style="margin:8px 0">${abas.map(([k,n])=>`<span class="chip${modo===k?" on":""}" data-a="hkModo" data-v="${k}">${n}</span>`).join("")}</div>`;
   if(modo==="colar") return barra+telaColarHk();
   if(modo==="relatorio") return barra+`<div class="card"><b>Relatório para a equipe</b>
-    <pre style="white-space:pre-wrap;font-size:13px;margin-top:8px">${esc(textoRelHk(d))}</pre>
-    <div class="row" style="margin-top:10px"><button data-a="hkCopiar">Copiar texto</button></div></div>`;
+    <pre style="white-space:pre-wrap;font-size:13px;margin-top:8px;color:#e8edf7">${esc(textoRelHk(d))}</pre>
+    <div class="row" style="margin-top:10px"><button data-a="hkCopiarRel">Copiar texto</button></div></div>`;
 
   let h=barra;
-  RACKS.forEach(([s,n])=>{
-    h+=`<div class="card"><div class="tt"><b>${n}</b><span class="qtd">${cnt(d.racks[s])}/${d.racks[s].length}</span></div>${linhasHk(`racks.${s}`,d.racks[s])}${rodapeHk(`racks.${s}`)}</div>`;
+  if(adm) h+=cardAdicionar();
+  h+=`<p><small class="mut">Toque no círculo de um canal para mudar: ⚪ não testado · 🟢 funciona · 🔴 com problema.</small></p>`;
+  if(!racksDo(d).length&&!d.cvts.length&&!d.mfs.length) h+=`<p class="vazio">Nenhum hack cadastrado ainda.</p>`;
+  racksDo(d).forEach(([k,n])=>{
+    h+=cardHk(`racks.${k}`,n,d.racks[k],`Rack · ${d.racks[k].length} canais`,`racks|${k}`,d);
   });
   d.cvts.forEach((c,ci)=>{
-    h+=`<div class="card"><div class="tt"><b>${esc(c.nome)}</b><span class="qtd">${cnt(c.vias)}/${c.vias.length}</span></div>
-      <small class="mut">${c.tipo==="backup"?"Backup":"Principal"}${c.fibra?` · fibra ${esc(c.fibra)}`:""}</small>
-      ${linhasHk(`cvts.${ci}.vias`,c.vias)}${rodapeHk(`cvts.${ci}.vias`)}
-      ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="hkDel" data-v="cvts:${ci}">Remover CVT</button></div>`:""}</div>`;
+    h+=cardHk(`cvts.${ci}.vias`,c.nome,c.vias,`CVT ${c.tipo==="backup"?"backup":"principal"}${c.fibra?` · fibra ${c.fibra}`:""} · ${c.vias.length} vias`,`cvts|${ci}`,d);
   });
   d.mfs.forEach((m,mi)=>{
-    h+=`<div class="card"><div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${cnt(m.cores)}/${m.cores.length}</span></div>
-      <small class="mut">Multicabo por cores</small>
-      ${linhasHk(`mfs.${mi}.cores`,m.cores,m.cores.map((_,i)=>MF_CORES[i]?`${MF_CORES[i]} (${i+1})`:String(i+1)))}${rodapeHk(`mfs.${mi}.cores`)}
-      ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="hkDel" data-v="mfs:${mi}">Remover MF</button></div>`:""}</div>`;
+    h+=cardHk(`mfs.${mi}.cores`,m.nome,m.cores,`MF · ${m.cores.length} cores`,`mfs|${mi}`,d,m.cores.map((_,i)=>MF_CORES[i]?`${MF_CORES[i]} (${i+1})`:String(i+1)));
   });
-  if(adm){
-    h+=`<div class="card"><b>Clonar canais</b>
-      <p><small class="mut">Copia destino e obs canal por canal (1 com 1) de um rack, CVT ou MF para outro. Substitui o destino que já estava lá.</small></p>
-      <select id="clSrc" style="width:100%;margin-top:6px">${caminhosHk(d).map(([p,n])=>`<option value="${p}">${esc(n)}</option>`).join("")}</select>
-      <select id="clDst" style="width:100%;margin-top:6px">${caminhosHk(d).map(([p,n],i)=>`<option value="${p}"${i===1?" selected":""}>${esc(n)}</option>`).join("")}</select>
-      <div class="row" style="margin-top:10px"><button data-a="hkClonar">Clonar</button></div></div>
-    <div class="card"><b>Nova CVT</b>
-      <input id="cvtNome" type="text" placeholder="Nome (ex: CVT L)" style="margin-top:8px">
-      <select id="cvtTipo" style="width:100%;margin-top:4px"><option value="principal">Principal</option><option value="backup">Backup</option></select>
-      <input id="cvtFibra" type="text" placeholder="Fibra / origem (opcional)" style="margin-top:4px">
-      <div class="row" style="margin-top:10px"><button data-a="hkAddCvt">Adicionar CVT (16 vias)</button></div></div>
-    <div class="card"><b>Novo MF</b>
-      <input id="mfNome" type="text" placeholder="Nome (ex: MF 1)" style="margin-top:8px">
-      <div class="row" style="margin-top:10px"><button data-a="hkAddMf">Adicionar MF (6 cores)</button></div></div>`;
-  }
   return h;
 }
 
 function telaColarHk(){
   const p=view.hkPrev;
   return `<div class="card"><b>Colar lista</b>
-      <p><small class="mut">Cole a lista como você escreve. "Rack L" ou "Rack R" abre o rack. "CVT ..." abre uma CVT (escreva "backup" no nome para backup). "MF 1" abre um MF. Depois, cada linha com número é um canal, via ou cor: "8 Lateral L", ou "1-5 Pórtico R" para um intervalo.</small></p>
+      <p><small class="mut">Cole a lista como você escreve. "Rack L" ou "Rack de energia" abre o rack. "CVT ..." abre uma CVT (escreva "backup" no nome para backup). "MF 1" abre um MF. Depois, cada linha com número é um canal: "8 Lateral L", ou "1-5 Pórtico R" para um intervalo.</small></p>
       <textarea id="hkTexto" rows="8" style="width:100%;margin-top:8px">${esc(view.hkTexto||"")}</textarea>
       <div class="row" style="margin-top:10px"><button class="sec" data-a="hkAnalisar">Analisar</button>${p?`<button data-a="hkConfirmar">Confirmar e preencher</button>`:""}</div></div>
     ${p?`<div class="card"><b>Prévia</b>${previaHk(p)}</div>`:""}`;
@@ -771,21 +803,21 @@ function telaColarHk(){
 
 function previaHk(p){
   const n=o=>Object.keys(o).length;
-  return `<p>${Object.keys(p.racks).map(s=>`${RACKS.find(r=>r[0]===s)[1]}: <b>${n(p.racks[s])}</b>`).join(" · ")} canais</p>
-    <ul style="padding-left:18px">${p.cvts.map(c=>`<li>${esc(c.nome)} (${c.tipo}): <b>${n(c.vias)}</b> vias</li>`).join("")}${p.mfs.map(m=>`<li>${esc(m.nome)}: <b>${n(m.cores)}</b> cores</li>`).join("")}</ul>
+  return `<ul style="padding-left:18px">${Object.keys(p.racks).map(nm=>`<li>${esc(nm)}: <b>${n(p.racks[nm])}</b> canais</li>`).join("")}${p.cvts.map(c=>`<li>${esc(c.nome)} (${c.tipo}): <b>${n(c.vias)}</b> vias</li>`).join("")}${p.mfs.map(m=>`<li>${esc(m.nome)}: <b>${n(m.cores)}</b> cores</li>`).join("")}</ul>
     ${p.ign.length?`<p class="warn">Não reconheci estas linhas (não foram importadas):</p><ul class="warn" style="padding-left:18px">${p.ign.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`;
 }
 
 function parseHk(texto){
-  const r={racks:{L:{},R:{},E:{}},cvts:[],mfs:[],ign:[]};
+  const r={racks:{},cvts:[],mfs:[],ign:[]};
   let sec=null;
   texto.split(/\r?\n/).forEach(raw=>{
     const l=raw.replace(/[\u{1F000}-\u{1FAFF}☀-➿️]/gu,"").replace(/\s+/g," ").trim();
     if(!l) return;
     let m;
-    if((m=l.match(/^rack\s*(de\s*energia|energia|[lr])\b/i))){
-      const s=/energia/i.test(m[1])?"E":m[1].toUpperCase();
-      sec={t:"rack",s}; return;
+    if((m=l.match(/^rack\s*(de\s*energia|energia|[a-z0-9]+)\b/i))){
+      const nome=/energia/i.test(m[1])?"Rack de energia":`Rack ${m[1].toUpperCase()}`;
+      r.racks[nome]=r.racks[nome]||{};
+      sec={t:"rack",o:r.racks[nome]}; return;
     }
     if((m=l.match(/^(cvt\s*[a-z0-9]*)\b/i))){
       const f=(l.match(/fibra\s*([\d\s-]+)/i)||[])[1];
@@ -803,9 +835,9 @@ function parseHk(texto){
     if(!txt) return;
     if(b<a){ const t=a; a=b; b=t; }
     for(let n=a;n<=b;n++){
-      if(sec.t==="rack"&&n>=1&&n<=24) r.racks[sec.s][n]=txt;
-      else if(sec.t==="cvt"&&n>=1&&n<=16) sec.o.vias[n]=txt;
-      else if(sec.t==="mf"&&n>=1&&n<=6) sec.o.cores[n]=txt;
+      if(sec.t==="rack") sec.o[n]=txt;
+      else if(sec.t==="cvt") sec.o.vias[n]=txt;
+      else sec.o.cores[n]=txt;
     }
   });
   return r;
@@ -814,17 +846,33 @@ function parseHk(texto){
 function aplicaHk(p){
   const d=cloneHk();
   let n=0;
-  Object.keys(p.racks).forEach(s=>Object.entries(p.racks[s]).forEach(([k,v])=>{ d.racks[s][+k-1].dest=v; n++; }));
+  Object.entries(p.racks).forEach(([nome,m])=>{
+    let k=Object.keys(d.racks).find(x=>rnomeDe(d,x).toLowerCase()===nome.toLowerCase());
+    if(!k){ k=novaChave(nome,d); d.racks[k]=[]; d.rnomes[k]=nome; }
+    Object.entries(m).forEach(([i,v])=>{
+      const j=+i-1;
+      while(d.racks[k].length<=j) d.racks[k].push({dest:"",obs:"",st:""});
+      d.racks[k][j].dest=v; n++;
+    });
+  });
   p.cvts.forEach(c=>{
     let a=d.cvts.find(x=>x.nome.toLowerCase()===c.nome.toLowerCase());
-    if(!a){ a={nome:c.nome,tipo:c.tipo,fibra:c.fibra,vias:vazioHk(16)}; d.cvts.push(a); }
+    if(!a){ a={nome:c.nome,tipo:c.tipo,fibra:c.fibra,vias:[]}; d.cvts.push(a); }
     else { a.tipo=c.tipo; if(c.fibra) a.fibra=c.fibra; }
-    Object.entries(c.vias).forEach(([k,v])=>{ a.vias[+k-1].dest=v; n++; });
+    Object.entries(c.vias).forEach(([i,v])=>{
+      const j=+i-1;
+      while(a.vias.length<=j) a.vias.push({dest:"",obs:"",st:""});
+      a.vias[j].dest=v; n++;
+    });
   });
   p.mfs.forEach(m=>{
     let a=d.mfs.find(x=>x.nome.toLowerCase()===m.nome.toLowerCase());
-    if(!a){ a={nome:m.nome,cores:vazioHk(6)}; d.mfs.push(a); }
-    Object.entries(m.cores).forEach(([k,v])=>{ a.cores[+k-1].dest=v; n++; });
+    if(!a){ a={nome:m.nome,cores:[]}; d.mfs.push(a); }
+    Object.entries(m.cores).forEach(([i,v])=>{
+      const j=+i-1;
+      while(a.cores.length<=j) a.cores.push({dest:"",obs:"",st:""});
+      a.cores[j].dest=v; n++;
+    });
   });
   return {d,n};
 }
@@ -834,12 +882,13 @@ function textoRelHk(d){
   const lin=(rot,it)=>{
     const dd=String(it.dest||"").trim(); if(!dd) pend++;
     const o=String(it.obs||"").trim();
-    L.push(`  ${rot} - ${dd||"[PENDENTE]"}${o?`  (${o})`:""}`);
+    const s=it.st==="ok"?" [FUNCIONA]":it.st==="falha"?" [PROBLEMA]":"";
+    L.push(`  ${rot} - ${dd||"[PENDENTE]"}${o?`  (${o})`:""}${s}`);
   };
   L.push("MAPA DE HACK","");
-  RACKS.forEach(([s,nm])=>{
-    L.push(`${nm.toUpperCase()} (${d.racks[s].length} canais)`);
-    d.racks[s].forEach((c,i)=>lin(`Linha ${String(i+1).padStart(2,"0")}`,c));
+  racksDo(d).forEach(([k,n])=>{
+    L.push(`${n.toUpperCase()} (${d.racks[k].length} canais)`);
+    d.racks[k].forEach((c,i)=>lin(`Canal ${String(i+1).padStart(2,"0")}`,c));
     L.push("");
   });
   if(!d.cvts.length) L.push("CVTs: nenhuma cadastrada.");
@@ -851,7 +900,7 @@ function textoRelHk(d){
   if(!d.mfs.length) L.push("MFs: nenhum cadastrado.");
   d.mfs.forEach(m=>{
     L.push(`MF - ${m.nome}`);
-    m.cores.forEach((c,si)=>lin(`${MF_CORES[si]} (${si+1})`,c));
+    m.cores.forEach((c,si)=>lin(MF_CORES[si]?`${MF_CORES[si]} (${si+1})`:`Cor ${si+1}`,c));
     L.push("");
   });
   L.push(`Pendências: ${pend} itens sem destino.`);
@@ -1067,27 +1116,86 @@ document.addEventListener("click",async e=>{
         break;
       }
       case "hkModo": view.hkModo=v; render(); break;
-      case "hkAddCvt": {
-        const nome=$("#cvtNome").value.trim();
-        if(!nome){ toast("Dê um nome à CVT"); break; }
+      case "hkAddHack": {
+        const tipo=$("#ahTipo").value, nome=$("#ahNome").value.trim();
+        if(!nome){ toast("Dê um nome ao hack"); break; }
+        const padrao={rack:24,energia:24,cvt:16,mf:6}[tipo];
+        let q=parseInt($("#ahQtd").value,10);
+        if(!(q>=1)) q=padrao;
+        q=Math.min(q,200);
         const d=cloneHk();
-        d.cvts.push({nome,tipo:$("#cvtTipo").value,fibra:$("#cvtFibra").value.trim(),vias:vazioHk(16)});
-        S.hk[view.ev]=d; saveHk(view.ev); toast("CVT adicionada");
+        if(tipo==="cvt") d.cvts.push({nome,tipo:$("#ahBackup").value,fibra:$("#ahFibra").value.trim(),vias:vazioHk(q)});
+        else if(tipo==="mf") d.mfs.push({nome,cores:vazioHk(q)});
+        else { const k=novaChave(nome,d); d.racks[k]=vazioHk(q); d.rnomes[k]=nome; }
+        S.hk[view.ev]=d; saveHk(view.ev); toast(`${nome} adicionado`); render();
         break;
       }
-      case "hkAddMf": {
-        const nome=$("#mfNome").value.trim();
-        if(!nome){ toast("Dê um nome ao MF"); break; }
+      case "hkDelHack": await confirmaAcao("hack:"+v, ()=>{
+        const [tipo,k]=v.split("|");
         const d=cloneHk();
-        d.mfs.push({nome,cores:vazioHk(6)});
-        S.hk[view.ev]=d; saveHk(view.ev); toast("MF adicionado");
-        break;
-      }
-      case "hkDel": await confirmaAcao(v, ()=>{
-        const [k,i]=v.split(":");
-        const d=cloneHk(); d[k].splice(+i,1);
-        S.hk[view.ev]=d; saveHk(view.ev); toast("Removido");
+        if(tipo==="racks"){ delete d.racks[k]; delete d.rnomes[k]; }
+        else d[tipo].splice(+k,1);
+        S.hk[view.ev]=d; saveHk(view.ev); toast("Hack excluído"); render();
       }); break;
+      case "hkAddRow": {
+        const d=cloneHk();
+        getPath(d,v).push({dest:"",obs:"",st:""});
+        S.hk[view.ev]=d; saveHk(view.ev); render();
+        break;
+      }
+      case "hkDelRow": {
+        await confirmaAcao("del:"+v, ()=>{
+          const [path,i]=v.split("|");
+          const d=cloneHk();
+          getPath(d,path).splice(+i,1);
+          S.hk[view.ev]=d; saveHk(view.ev); toast("Canal excluído"); render();
+        });
+        break;
+      }
+      case "hkStatus": {
+        const [path,i]=v.split("|");
+        const d=cloneHk();
+        const c=getPath(d,path)[+i];
+        c.st=STS[(STS.indexOf(c.st||"")+1)%STS.length];
+        S.hk[view.ev]=d; saveHk(view.ev); render();
+        break;
+      }
+      case "hkColar": {
+        const id="cola_"+idCampo(v);
+        const linhas=$("#"+id).value.split(/\r?\n/)
+          .map(s=>s.replace(/^\s*\d+\s*[-.)–:]\s*/,"").trim()).filter(Boolean);
+        if(!linhas.length){ toast("Cole os nomes primeiro"); break; }
+        await confirmaAcao("colar:"+v, ()=>{
+          const d=cloneHk();
+          const arr=getPath(d,v);
+          linhas.forEach((t,k)=>{ if(!arr[k]) arr.push({dest:"",obs:"",st:""}); arr[k].dest=t; });
+          S.hk[view.ev]=d; saveHk(view.ev); toast(`${linhas.length} nomes colados`); render();
+        });
+        break;
+      }
+      case "hkCopiarDe": {
+        const dst=v, src=$("#cp_"+idCampo(dst)).value;
+        if(src===dst){ toast("Escolha outro hack"); break; }
+        await confirmaAcao("copia:"+dst, ()=>{
+          const d=cloneHk();
+          const A=getPath(d,src), B=getPath(d,dst);
+          while(B.length<A.length) B.push({dest:"",obs:"",st:""});
+          B.forEach((x,k)=>{ if(A[k]){ x.dest=A[k].dest; x.obs=A[k].obs; } });
+          S.hk[view.ev]=d; saveHk(view.ev); toast("Canais copiados"); render();
+        });
+        break;
+      }
+      case "hkMove": {
+        const [path,i,dir]=v.split("|");
+        const d=cloneHk();
+        const arr=getPath(d,path), a=+i, b=a+(+dir);
+        if(b<0||b>=arr.length) break;
+        const tmp={dest:arr[a].dest,obs:arr[a].obs,st:arr[a].st};
+        arr[a].dest=arr[b].dest; arr[a].obs=arr[b].obs; arr[a].st=arr[b].st;
+        arr[b].dest=tmp.dest; arr[b].obs=tmp.obs; arr[b].st=tmp.st;
+        S.hk[view.ev]=d; saveHk(view.ev); render();
+        break;
+      }
       case "hkAnalisar": {
         const t=$("#hkTexto").value;
         if(!t.trim()){ toast("Cole a lista primeiro"); break; }
@@ -1102,59 +1210,9 @@ document.addEventListener("click",async e=>{
         render();
         break;
       }
-      case "hkCopiar": {
+      case "hkCopiarRel": {
         try{ await navigator.clipboard.writeText(textoRelHk(hkDo())); toast("Relatório copiado"); }
         catch(_){ toast("Não consegui copiar. Selecione o texto."); }
-        break;
-      }
-      case "hkAddRow": {
-        const d=cloneHk();
-        getPath(d,v).push({dest:"",obs:""});
-        S.hk[view.ev]=d; saveHk(view.ev); render();
-        break;
-      }
-      case "hkDelRow": {
-        await confirmaAcao("del:"+v, ()=>{
-          const [path,i]=v.split("|");
-          const d=cloneHk();
-          getPath(d,path).splice(+i,1);
-          S.hk[view.ev]=d; saveHk(view.ev); toast("Canal excluído"); render();
-        });
-        break;
-      }
-      case "hkColar": {
-        const id="cola_"+v.replace(/\./g,"_");
-        const linhas=$("#"+id).value.split(/\r?\n/)
-          .map(s=>s.replace(/^\s*\d+\s*[-.)–:]\s*/,"").trim()).filter(Boolean);
-        if(!linhas.length){ toast("Cole os nomes primeiro"); break; }
-        await confirmaAcao("colar:"+v, ()=>{
-          const d=cloneHk();
-          const arr=getPath(d,v);
-          linhas.forEach((t,k)=>{ if(!arr[k]) arr.push({dest:"",obs:""}); arr[k].dest=t; });
-          S.hk[view.ev]=d; saveHk(view.ev); toast(`${linhas.length} nomes colados`); render();
-        });
-        break;
-      }
-      case "hkMove": {
-        const [path,i,dir]=v.split("|");
-        const d=cloneHk();
-        const arr=getPath(d,path), a=+i, b=a+(+dir);
-        if(b<0||b>=arr.length) break;
-        const tmp={dest:arr[a].dest,obs:arr[a].obs};
-        arr[a].dest=arr[b].dest; arr[a].obs=arr[b].obs;
-        arr[b].dest=tmp.dest; arr[b].obs=tmp.obs;
-        S.hk[view.ev]=d; saveHk(view.ev); render();
-        break;
-      }
-      case "hkClonar": {
-        const src=$("#clSrc").value, dst=$("#clDst").value;
-        if(src===dst){ toast("Escolha origem e destino diferentes"); break; }
-        await confirmaAcao("clone:"+dst, ()=>{
-          const d=cloneHk();
-          const A=getPath(d,src), B=getPath(d,dst);
-          B.forEach((x,k)=>{ if(A[k]){ x.dest=A[k].dest; x.obs=A[k].obs; } });
-          S.hk[view.ev]=d; saveHk(view.ev); toast("Canais clonados"); render();
-        });
         break;
       }
       case "addPessoa": await addPessoa(); break;
