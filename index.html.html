@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<title>Montagem do Evento</title>
+<style>
+:root{--bg:#0d0f14;--card:#171a22;--card2:#1e2230;--line:#2a2f3d;--txt:#eef1f7;--mut:#8b93a7;--acc:#3b82f6;--acc2:#2563eb;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg)}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);min-height:100vh;background:radial-gradient(900px 500px at 0% -10%,#1b2b52 0%,transparent 60%),var(--bg);-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px 96px}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+h1{font-size:24px}h2{font-size:20px}h3{font-size:16px;margin-bottom:6px}
+p{margin:6px 0;line-height:1.45}
+small,.mut{color:var(--mut);font-size:13px}
+.hero{padding:6px 2px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.topbar{position:sticky;top:0;z-index:5;background:rgba(13,15,20,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);margin:0 -14px;padding:10px 14px}
+input,select,textarea,button{font:inherit;color:var(--txt)}
+input[type=text],input[type=number],input[type=email],select,textarea{width:100%;background:#0f1218;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:4px 0;outline:none;font-size:16px}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+select{width:auto;flex:1;min-width:130px}
+textarea{resize:vertical}
+button{background:var(--acc);border:0;border-radius:12px;color:#fff;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;font-size:15px;transition:transform .05s,opacity .15s;-webkit-tap-highlight-color:transparent}
+.chip{min-height:34px;-webkit-tap-highlight-color:transparent}
+@media(max-width:420px){.wrap{padding:10px 10px 96px}.card{padding:12px;border-radius:14px}.t{padding:10px}}
+button:active{transform:scale(.97)}
+button.big{width:100%;padding:14px;font-size:17px}
+button.sec{background:#2a3042;color:var(--txt)}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+button.perigo{background:#3a1d22;color:#fca5a5}
+label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.center{justify-content:center}
+.row.wrap{flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#242a3b;border:1px solid var(--line);border-radius:999px;padding:6px 11px;margin:3px 3px 3px 0;font-size:13px;cursor:pointer;user-select:none}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip.eu{border-color:var(--acc)}
+.av{border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:#111;flex-shrink:0}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:6px 0 4px;margin:6px -14px 0;padding-left:14px;padding-right:14px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{white-space:nowrap;background:#1d2231;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:9px 15px;font-size:14px}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.t{position:relative;background:var(--card2);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:14px;padding:12px;margin:10px 0}
+.t.alta{border-left-color:var(--bad)}.t.media{border-left-color:var(--warn)}.t.baixa{border-left-color:var(--ok)}
+.t.ok{border-left-color:var(--ok)}
+.t.feito{opacity:.55}.t.feito .tt b{text-decoration:line-through}
+.tt{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tt b{font-size:15px}
+.qtd{background:#242a3b;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.stars{margin:4px 0 2px}
+.stars span{cursor:pointer;font-size:22px;margin-right:2px}
+.progress{height:8px;background:#242a3b;border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.progress span{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--ok));border-radius:99px;transition:width .3s}
+.cores{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.cor{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.cor.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.pick{display:flex;flex-direction:column;gap:6px;background:#0f1218;border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0}
+.pchk{display:flex;align-items:center;gap:8px;margin:0;color:var(--txt);font-size:15px;padding:4px 2px}
+.pchk input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.evcard{cursor:pointer;padding:0;overflow:hidden}
+.evcard img{width:100%;height:150px;object-fit:cover;display:block}
+.evcard .in{padding:12px 14px}
+.evhero{padding:0;overflow:hidden}
+.evhero img{width:100%;max-height:230px;object-fit:cover;display:block}
+.evhero .in{padding:14px}
+.vazio{color:var(--mut);text-align:center;padding:20px 0}
+.faixa{background:linear-gradient(135deg,#1d4ed8 0%,#7c3aed 55%,#db2777 100%);border-radius:20px;padding:20px 18px;margin:6px 0 14px;box-shadow:0 14px 34px rgba(59,130,246,.25);color:#fff}
+.faixa small{opacity:.85;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}
+.faixa h1{font-size:26px;margin:6px 0 4px}
+.faixa p{margin:0;opacity:.92;font-size:15px}
+.faixa-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.faixa-stats span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.secao{font-size:18px;margin:18px 2px 6px}
+.pasta{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:12px 0;padding:0 12px 8px}
+.pasta summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-weight:700;font-size:16px}
+.pasta summary::-webkit-details-marker{display:none}
+.podio{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:12px 0 4px}
+.pod{display:flex;flex-direction:column;align-items:center;flex:1;max-width:160px;text-align:center}
+.pod-av{margin-bottom:6px}
+.pod small{color:var(--mut)}
+.pod-base{width:100%;margin-top:8px;border-radius:14px 14px 0 0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(180deg,#334155,#1e293b)}
+.pos1 .pod-base{background:linear-gradient(180deg,#facc15,#b45309)}
+.pos2 .pod-base{background:linear-gradient(180deg,#cbd5e1,#64748b)}
+.pos3 .pod-base{background:linear-gradient(180deg,#fb923c,#9a3412)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2433;border:1px solid var(--line);padding:11px 16px;border-radius:12px;z-index:9;max-width:90%;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+a{color:#8ab4ff}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">Carregando...</div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyB_S7z32jYyHaifXnGkRjYUt8HMGmhmAak",
+  authDomain:"montagem-evento.firebaseapp.com",
+  projectId:"montagem-evento",
+  storageBucket:"montagem-evento.firebasestorage.app",
+  messagingSenderId:"792889755392",
+  appId:"1:792889755392:web:51bc11ec131106b5d595e5"
+});
+const auth=getAuth(app), db=getFirestore(app);
+const ADMIN="vinymiguante@gmail.com";
+const CORES=["#f4a261","#e76f51","#2a9d8f","#e9c46a","#8ecae6","#b5179e","#90be6d","#f1faee"];
+const STATUS=["Almoçando","No banheiro","Ocupado","Sem sinal","Buscando material","Disponível"];
+const FUNCOES_BASE=["Técnico","Montador","Líder","Eletricista"];
+const PRIO={alta:"Altíssima",media:"Média",baixa:"Baixa"};
+const NOMES={montagem:"Montagem",desmontagem:"Desmontagem",pendencias:"Pendências",trofeus:"🏆 Troféus",materiais:"Materiais",modelos:"Modelos",onde:"📍 Onde está"};
+const ZONAS_PADRAO=["House","Plantão","Painel 3","Cúpula 2"];
+// Tarefas do app antigo (evento 3X3). Ids fixos (old-1..6) para não duplicar se importar de novo.
+const ANTIGAS=[
+  {texto:"Recolher FIBRAS e sistemas",prio:"alta",dif:1},
+  {texto:"Organizar e conferir o material Sublocado",prio:"media",dif:1},
+  {texto:"Desmontar os painéis das quadras",prio:"media",dif:1},
+  {texto:"Desmontar os pórticos",prio:"media",dif:1},
+  {texto:"Recolher as televisões",prio:"media",dif:1},
+  {texto:"Organizar os Materiais da MOOV",prio:"media",dif:3}
+];
+
+let user=null, listening=false, pronto=false, pendingDel=null, pendingFoto=null, pendingFotoEv=null, draftCor=null;
+let editando=false, pendRender=false;
+let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{}};
+let watchId=null, autoGps=false;
+let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null,filtro:"todas"};
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clean=o=>JSON.parse(JSON.stringify(o));
+const isAdmin=()=>!!user&&(user.email||"").toLowerCase()===ADMIN;
+const meuPe=()=>(user&&S.pe[user.uid])||{};
+const meuEmail=()=>(user?.email||"").toLowerCase();
+const nomeDe=uid=>S.pe[uid]?.nome||"?";
+const pessoas=()=>Object.entries(S.pe).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+// Cadastro feito pelo admin (sem login ainda) com o mesmo e-mail do usuário atual
+function cadastroPrevio(){
+  const e=meuEmail(); if(!e) return null;
+  return Object.entries(S.pe).find(([id,x])=>x.manual&&(x.email||"").toLowerCase()===e)||null;
+}
+
+function toast(m){
+  const d=document.createElement("div");
+  d.className="toast"; d.textContent=m;
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(),2600);
+}
+const salvar=(col,id,obj)=>setDoc(doc(db,col,id),clean(obj));
+const atualizar=(col,id,campos)=>updateDoc(doc(db,col,id),clean(campos));
+const apagar=(col,id)=>deleteDoc(doc(db,col,id));
+
+async function duploToque(col,id){
+  const k=col+id;
+  if(pendingDel!==k){
+    pendingDel=k;
+    toast("Toque de novo para apagar");
+    setTimeout(()=>{if(pendingDel===k)pendingDel=null},4000);
+    return;
+  }
+  pendingDel=null;
+  await apagar(col,id);
+}
+
+function avatar(p,tam=44){
+  const st=`width:${tam}px;height:${tam}px;font-size:${Math.round(tam*.42)}px;`;
+  if(p?.foto) return `<img class="av" src="${p.foto}" style="${st}">`;
+  const ini=esc((p?.nome||"?").trim()[0]||"?").toUpperCase();
+  return `<span class="av" style="${st}background:${p?.cor||"#888"}">${ini}</span>`;
+}
+
+function lerFoto(file,max,cb){
+  const r=new FileReader();
+  r.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{
+      const k=Math.min(1,max/Math.max(im.width,im.height));
+      const c=document.createElement("canvas");
+      c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      cb(c.toDataURL("image/jpeg",0.7));
+    };
+    im.src=r.result;
+  };
+  r.readAsDataURL(file);
+}
+
+function ouvir(){
+  const erro=err=>toast("Sem permissão: "+err.code);
+  onSnapshot(collection(db,"pe"),s=>{S.pe={};s.forEach(d=>S.pe[d.id]=d.data());pronto=true;render();},erro);
+  onSnapshot(collection(db,"ev"),s=>{S.ev={};s.forEach(d=>S.ev[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"mo"),s=>{S.mo={};s.forEach(d=>S.mo[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"tk"),s=>{S.tk={};s.forEach(d=>S.tk[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"mat"),s=>{S.mat={};s.forEach(d=>S.mat[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"pos"),s=>{S.pos={};s.forEach(d=>S.pos[d.id]=d.data());render();},erro);
+}
+
+onAuthStateChanged(auth,u=>{
+  user=u;
+  if(u&&!listening){listening=true;ouvir();}
+  render();
+});
+
+// Enquanto você digita num formulário, não redesenha a tela (senão o texto some)
+document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#app"))editando=true;});
+document.addEventListener("change",e=>{
+  if(e.target.dataset&&e.target.dataset.mv){
+    // Troca de zona salva na hora; não precisa redesenhar a tela inteira
+    editando=false;
+    setDoc(doc(db,"pos",`${view.ev}__${e.target.dataset.mv}`),{evId:view.ev,uid:e.target.dataset.mv,zona:e.target.value},{merge:true})
+      .then(()=>toast("Zona atualizada"))
+      .catch(err=>toast("Erro: "+err.code));
+    return;
+  }
+  if(e.target.closest&&e.target.closest("#app")&&e.target.type!=="file") editando=true;
+});
+
+function render(){
+  if(editando){pendRender=true;return;}
+  pendRender=false;
+  const A=$("#app");
+  if(!A) return;
+  if(!user){
+    A.innerHTML=`<div class="hero" style="margin-top:40px"><h1>Montagem do Evento</h1><p class="mut">Entre com sua conta Google para participar.</p></div>
+      <div class="card"><button class="big" data-a="login">Entrar com Google</button><p><small>Abra no Chrome ou Safari, não dentro do WhatsApp.</small></p></div>`;
+    return;
+  }
+  if(!pronto){A.innerHTML=`<div class="hero"><p class="mut">Carregando...</p></div>`;return;}
+  if(!S.pe[user.uid]||view.perfil){A.innerHTML=formPerfil();return;}
+  if(view.tela==="evento"&&view.ev&&!autoGps&&watchId===null&&posDe(user.uid).compartilha){autoGps=true;iniciarGPS();}
+  A.innerHTML=cabecalho()+(view.tela==="home"?telaHome():telaEvento());
+}
+
+function cabecalho(){
+  const p=meuPe();
+  return `<div class="topbar"><div class="row">${avatar(p,44)}
+    <div style="flex:1;min-width:120px"><b>${esc(p.nome)}</b><br><small>${esc(p.funcao||"Sem função")} · ${esc(p.status||"Disponível")}</small></div>
+    <button class="ghost" data-a="perfil">Perfil</button>
+    <button class="ghost" data-a="sair">Sair</button></div></div>
+    ${view.tela==="evento"?`<div class="row wrap" style="margin-top:10px">${STATUS.map(s=>`<span class="chip${p.status===s?" on":""}" data-a="status" data-v="${esc(s)}">${esc(s)}</span>`).join("")}</div>
+    <div class="row" style="margin-top:6px"><input id="stTexto" type="text" placeholder="Outro status (texto livre)"><button class="sec" data-a="statusTexto">Definir</button></div>`:""}
+    ${view.tela!=="home"?`<div style="margin-top:10px"><button class="ghost" data-a="home">← Eventos</button></div>`:""}`;
+}
+
+function formPerfil(){
+  const p=meuPe();
+  const prev=cadastroPrevio();
+  const pre=Object.keys(p).length?p:(prev?.[1]||{});
+  if(draftCor===null) draftCor=pre.cor||CORES[0];
+  const funcoes=[...new Set([...FUNCOES_BASE,...Object.values(S.pe).map(x=>x.funcao).filter(Boolean)])];
+  const jaTem=Object.keys(p).length>0;
+  return `<div class="hero"><h1>${jaTem?"Meu perfil":"Bem-vindo(a)!"}</h1>
+      <p class="mut">${jaTem?"Atualize seus dados quando quiser.":prev?"Seu cadastro já foi feito pelo admin. Confira e salve para entrar na equipe.":"Complete seu cadastro para entrar na equipe."}</p></div>
+    <div class="card">
+      <div class="row center" style="margin-bottom:6px">${avatar({nome:pre.nome||user.displayName,cor:draftCor,foto:pendingFoto??pre.foto},84)}</div>
+      <label>Nome</label><input id="pNome" type="text" value="${esc(pre.nome||user.displayName||"")}">
+      <label>Função</label><input id="pFuncao" list="fl" type="text" value="${esc(pre.funcao||"")}" placeholder="Digite ou escolha">
+      <datalist id="fl">${funcoes.map(f=>`<option value="${esc(f)}">`).join("")}</datalist>
+      <label>Cor</label>
+      <div class="cores">${CORES.map(c=>`<span class="cor${draftCor===c?" on":""}" data-a="cor" data-v="${c}" style="background:${c}"></span>`).join("")}</div>
+      <label>Foto (opcional)</label><input id="fotoPerfil" type="file" accept="image/*">
+      <div class="row" style="margin-top:14px"><button data-a="salvarPerfil">Salvar</button>${view.perfil?'<button class="ghost" data-a="cancelarPerfil">Voltar</button>':""}</div>
+    </div>`;
+}
+
+async function salvarPerfil(){
+  const nome=$("#pNome").value.trim();
+  if(!nome) return toast("Digite seu nome");
+  const p=meuPe();
+  const prev=cadastroPrevio();
+  const base=Object.keys(p).length?p:(prev?.[1]||{});
+  await salvar("pe",user.uid,{
+    nome,
+    funcao:$("#pFuncao").value.trim(),
+    status:base.status||"Disponível",
+    cor:draftCor||CORES[0],
+    foto:pendingFoto??base.foto??null,
+    email:meuEmail()
+  });
+  if(prev){
+    // Passa as tarefas do cadastro do admin para o login real e apaga o cadastro provisório
+    const antigo=prev[0];
+    await Promise.all(Object.entries(S.tk)
+      .filter(([,t])=>(t.resps||[]).includes(antigo))
+      .map(([tid,t])=>atualizar("tk",tid,{resps:[...new Set(t.resps.map(r=>r===antigo?user.uid:r))]})));
+    await apagar("pe",antigo);
+  }
+  pendingFoto=null;draftCor=null;view.perfil=false;
+  toast("Perfil salvo");
+}
+
+function telaHome(){
+  const evs=Object.entries(S.ev).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+  const primeiro=(meuPe().nome||"").split(" ")[0];
+  let h=`<div class="faixa">
+      <small>Montagem do Evento</small>
+      <h1>Bem-vindo${primeiro?`, ${esc(primeiro)}`:""}!</h1>
+      <p>Eventos, tarefas e a equipe em um lugar só.</p>
+      <div class="faixa-stats"><span>${evs.length} evento(s)</span><span>${pessoas().length} na equipe</span></div>
+    </div>
+    <h2 class="secao">Eventos</h2>`;
+  h+=evs.length?`<div class="grid">${evs.map(([id,e])=>`<div class="card evcard" data-a="abrirEv" data-id="${id}">
+    ${e.foto?`<img src="${e.foto}" alt="">`:""}
+    <div class="in"><b>${esc(e.nome)}</b><br><small>${esc(e.local||"")}</small></div></div>`).join("")}</div>`:`<p class="vazio">Nenhum evento ainda.</p>`;
+  if(isAdmin()) h+=formEvento(null);
+  h+=telaEquipe();
+  return h;
+}
+
+function telaEquipe(){
+  const lista=pessoas();
+  let h=`<div class="card"><b>Equipe</b> <small class="mut">· ${lista.length} pessoa(s)</small>
+    <div style="margin-top:8px">${lista.map(([id,p])=>`<div class="row" style="padding:6px 0">${avatar(p,34)}
+      <div style="flex:1"><b>${esc(p.nome)}</b><br><small class="mut">${esc(p.funcao||"Sem função")}${p.manual?" · ainda não entrou no app":""}</small></div>
+      ${isAdmin()&&p.manual?`<button class="perigo" data-a="delPessoa" data-id="${id}">Remover</button>`:""}</div>`).join("")||`<small class="mut">Ninguém cadastrado ainda.</small>`}</div>`;
+  if(isAdmin()){
+    h+=`<div class="pick" style="margin-top:12px"><b style="font-size:14px">Adicionar pessoa</b>
+      <input id="qNome" type="text" placeholder="Nome" style="margin-top:6px">
+      <input id="qFuncao" list="fl2" type="text" placeholder="Função (ex: Técnico)">
+      <datalist id="fl2">${[...new Set([...FUNCOES_BASE,...lista.map(([,p])=>p.funcao).filter(Boolean)])].map(f=>`<option value="${esc(f)}">`).join("")}</datalist>
+      <input id="qEmail" type="text" placeholder="E-mail do Google (opcional, para ela entrar e ser vinculada)">
+      <div class="cores" style="margin-top:8px">${CORES.map((c,i)=>`<span class="cor${i===0?" on":""}" data-a="qCor" data-v="${c}" style="background:${c}"></span>`).join("")}</div>
+      <div class="row" style="margin-top:10px"><button data-a="addPessoa">Adicionar pessoa</button></div></div>`;
+  }
+  return h+`</div>`;
+}
+
+let corNova=CORES[0];
+
+async function addPessoa(){
+  const nome=$("#qNome").value.trim();
+  if(!nome) return toast("Digite o nome");
+  const id="m-"+crypto.randomUUID();
+  await salvar("pe",id,{
+    nome,
+    funcao:$("#qFuncao").value.trim(),
+    cor:corNova,
+    email:$("#qEmail").value.trim().toLowerCase(),
+    status:"Disponível",
+    manual:true
+  });
+  toast(`${nome} adicionado(a)`);
+}
+
+function formEvento(id){
+  const e=(id&&S.ev[id])||{};
+  return `<div class="card"><b>${id?"Editar evento":"Novo evento"}</b>
+    <label>Nome</label><input id="eNome" type="text" value="${esc(e.nome||"")}">
+    <label>Local</label><input id="eLocal" type="text" value="${esc(e.local||"")}">
+    <label>Informações</label><textarea id="eInfo" rows="3">${esc(e.info||"")}</textarea>
+    <label>Zonas do evento (uma por linha)</label><textarea id="eZonas" rows="4">${esc((e.zonas||ZONAS_PADRAO).join("\n"))}</textarea>
+    <label>Foto do evento (opcional)</label><input id="eFoto" type="file" accept="image/*">
+    <div class="row" style="margin-top:12px"><button data-a="salvarEv" data-id="${id||""}">Salvar evento</button></div></div>`;
+}
+
+async function salvarEv(id){
+  const nome=$("#eNome").value.trim();
+  if(!nome) return toast("Dê um nome ao evento");
+  const atual=(id&&S.ev[id])||{};
+  const novoId=id||crypto.randomUUID();
+  await salvar("ev",novoId,{
+    nome,
+    local:$("#eLocal").value.trim(),
+    info:$("#eInfo").value.trim(),
+    zonas:$("#eZonas")?.value.split("\n").map(s=>s.trim()).filter(Boolean)||ZONAS_PADRAO,
+    foto:pendingFotoEv??atual.foto??null
+  });
+  pendingFotoEv=null;
+  view.editEv=false;
+  if(!id){view.tela="evento";view.ev=novoId;view.aba="montagem";}
+  toast("Evento salvo");
+}
+
+function telaEvento(){
+  const id=view.ev, e=S.ev[id];
+  if(!e) return `<p class="vazio">Evento não encontrado.</p>`;
+  let h=`<div class="card evhero">${e.foto?`<img src="${e.foto}" alt="">`:""}
+    <div class="in"><h2>${esc(e.nome)}</h2><small>${esc(e.local||"")}</small>${e.info?`<p>${esc(e.info)}</p>`:""}
+    ${isAdmin()?`<div style="margin-top:10px"><button class="sec" data-a="editEv">${view.editEv?"Fechar edição":"Editar evento"}</button></div>`:""}</div></div>`;
+  if(view.editEv&&isAdmin()) h+=formEvento(id);
+  h+=`<div class="tabs">${Object.keys(NOMES).map(a=>`<button class="${view.aba===a?"on":""}" data-a="aba" data-v="${a}">${NOMES[a]}</button>`).join("")}</div>`;
+  const telas={
+    montagem:()=>telaTarefas("montagem"),
+    desmontagem:()=>telaTarefas("desmontagem"),
+    pendencias:telaPend,
+    trofeus:telaTrofeus,
+    materiais:telaMat,
+    modelos:telaModelos,
+    onde:telaOnde
+  };
+  return h+(telas[view.aba]||telas.montagem)();
+}
+
+function tarefasDo(evId,fase){
+  return Object.entries(S.tk)
+    .filter(([,t])=>t.evId===evId&&(!fase||t.fase===fase))
+    .sort((a,b)=>(a[1].ordem||0)-(b[1].ordem||0));
+}
+
+// Lista de pessoas com caixinha (usada na criação e na edição de responsáveis)
+function checks(sel,prefixo){
+  return pessoas().map(([id,p])=>`<label class="pchk"><input type="checkbox" data-pc="${prefixo}" value="${id}" ${sel.includes(id)?"checked":""}>${avatar(p,26)}<span>${esc(p.nome)}${p.manual?` <small>(ainda não entrou)</small>`:""}</span></label>`).join("")
+    ||`<small class="mut">Nenhuma pessoa cadastrada ainda.</small>`;
+}
+
+function cartaoTk([id,t]){
+  const resps=t.resps||[];
+  const chips=resps.map(u=>`<span class="chip${u===user.uid?" eu":""}">${avatar(S.pe[u]||{nome:"?"},22)}${esc(nomeDe(u))}</span>`).join("")
+    ||`<small class="mut">sem responsáveis</small>`;
+  const estrelas=[1,2,3,4,5].map(n=>`<span data-a="nota" data-id="${id}" data-v="${n}" style="color:${(t.nota||0)>=n?"#fbbf24":"#3a4054"}">★</span>`).join("");
+  const participa=resps.includes(user.uid);
+  const pode=participa||isAdmin();
+  const editRes=isAdmin()&&view.editResp===id;
+  const editor=editRes?`<div class="pick">${checks(resps,"tr-"+id)}</div>
+    <div class="row"><button data-a="saveResp" data-id="${id}">Salvar pessoas</button><button class="ghost" data-a="closeResp">Cancelar</button></div>`:"";
+  return `<div class="t ${t.prio||"media"} ${t.feito?"feito":""}">
+    <div class="tt"><b>${esc(t.texto)}</b><small class="mut">${PRIO[t.prio]||"Média"} · dificuldade ${t.dif||1}</small></div>
+    <div class="row wrap" style="margin:8px 0 2px">${chips}</div>
+    ${editor}
+    <div class="stars">${estrelas}</div>
+    <div class="row" style="margin-top:8px">
+      <button class="sec" data-a="participar" data-id="${id}">${participa?"Sair":"Eu vou"}</button>
+      ${pode?`<button data-a="feito" data-id="${id}">${t.feito?"Desmarcar":"Concluir"}</button>`:""}
+      ${isAdmin()&&!editRes?`<button class="ghost" data-a="editResp" data-id="${id}">Pessoas</button>`:""}
+      ${isAdmin()?`<button class="ghost" data-a="mover" data-id="${id}" data-v="-1" title="Subir">↑</button><button class="ghost" data-a="mover" data-id="${id}" data-v="1" title="Descer">↓</button>`:""}
+      ${isAdmin()?`<button class="perigo" data-a="delTk" data-id="${id}">Remover</button>`:""}
+    </div></div>`;
+}
+
+function formTarefa(f){
+  return `<div class="card"><b>Nova tarefa · ${NOMES[f]}</b>
+    <input id="tTexto-${f}" type="text" placeholder="Ex: Recolher fibra" style="margin-top:8px">
+    <div class="row" style="margin-top:4px">
+      <select id="tPrio-${f}"><option value="alta">Altíssima</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select>
+      <select id="tDif-${f}">${[1,2,3,4,5].map(n=>`<option value="${n}">Dificuldade ${n}</option>`).join("")}</select>
+    </div>
+    <label>Quem vai fazer?</label>
+    <div class="pick">${checks([user.uid],"tp-"+f)}</div>
+    <button data-a="addTk" data-v="${f}">Adicionar tarefa</button></div>`;
+}
+
+function filtrar(l){
+  return view.filtro==="minhas"?l.filter(([,t])=>(t.resps||[]).includes(user.uid)):l;
+}
+
+function filtroChips(){
+  return `<div class="row wrap" style="margin:8px 0">${[["todas","Todas"],["minhas","Minhas"]].map(([k,n])=>`<span class="chip${view.filtro===k?" on":""}" data-a="filtro" data-v="${k}">${n}</span>`).join("")}</div>`;
+}
+
+function telaTarefas(fase){
+  const todas=tarefasDo(view.ev,fase);
+  const l=filtrar(todas);
+  const feitos=todas.filter(([,t])=>t.feito).length;
+  const pct=todas.length?Math.round(feitos/todas.length*100):0;
+  let h=`<div class="progress"><span style="width:${pct}%"></span></div><small class="mut">${feitos} de ${todas.length} concluída(s) · ${pct}%</small>`;
+  h+=filtroChips();
+  h+=l.map(cartaoTk).join("")||`<p class="vazio">${view.filtro==="minhas"?"Nenhuma tarefa sua aqui.":"Nenhuma tarefa ainda."}</p>`;
+  if(isAdmin()&&fase==="desmontagem"&&!S.tk["old-1"]){
+    h+=`<div class="card"><b>Importar tarefas antigas</b>
+      <p><small>Traz as 6 tarefas de desmontagem do app antigo (evento 3X3) para este evento. Pode clicar só uma vez.</small></p>
+      <button class="sec" data-a="importarAntigas">Importar tarefas antigas</button></div>`;
+  }
+  return h+formTarefa(fase);
+}
+
+async function addTk(f){
+  const texto=$(`#tTexto-${f}`).value.trim();
+  if(!texto) return toast("Digite a tarefa");
+  const resps=[...document.querySelectorAll(`[data-pc="tp-${f}"]:checked`)].map(i=>i.value);
+  await salvar("tk",crypto.randomUUID(),{
+    evId:view.ev,fase:f,texto,
+    prio:$(`#tPrio-${f}`).value,
+    dif:+$(`#tDif-${f}`).value,
+    resps,
+    nota:0,feito:false,ordem:Date.now(),criadoPor:user.uid
+  });
+  toast("Tarefa criada");
+}
+
+async function importarAntigas(){
+  await Promise.all(ANTIGAS.map((t,i)=>salvar("tk",`old-${i+1}`,{
+    evId:view.ev,fase:"desmontagem",texto:t.texto,prio:t.prio,dif:t.dif,
+    resps:[],nota:0,feito:false,ordem:i+1,criadoPor:user.uid
+  })));
+  toast("Tarefas importadas");
+}
+
+function telaPend(){
+  const l=filtrar(tarefasDo(view.ev).filter(([,t])=>!t.feito));
+  return filtroChips()+(l.map(cartaoTk).join("")||`<p class="vazio">Tudo concluído! 🎉</p>`);
+}
+
+function pontos(){
+  const p={};
+  Object.values(S.tk).forEach(t=>{
+    if(t.feito) (t.resps||[]).forEach(u=>p[u]=(p[u]||0)+1);
+  });
+  return p;
+}
+
+function podio(geral,p){
+  const top=geral.filter(u=>(p[u]||0)>0).slice(0,3);
+  if(!top.length) return "";
+  const ordem=[top[1],top[0],top[2]].filter(Boolean);
+  const alturas=["90px","120px","72px"];
+  return `<div class="podio">${ordem.map(u=>{
+    const pos=top.indexOf(u);
+    return `<div class="pod pos${pos+1}">
+      <div class="pod-av">${avatar(S.pe[u],pos===0?60:46)}</div>
+      <b>${esc(nomeDe(u))}</b><small>${p[u]} pt</small>
+      <div class="pod-base" style="height:${alturas[pos]}">${pos+1}º</div></div>`;
+  }).join("")}</div>`;
+}
+
+function telaTrofeus(){
+  const p=pontos();
+  const uids=Object.keys(S.pe);
+  const porFunc={};
+  uids.forEach(u=>{const f=S.pe[u].funcao||"Sem função";(porFunc[f]=porFunc[f]||[]).push(u);});
+  const geral=[...uids].sort((a,b)=>(p[b]||0)-(p[a]||0));
+  let h=podio(geral,p)+`<div class="card"><h3>Ranking geral</h3>${geral.map((u,i)=>`<div class="row" style="justify-content:space-between;padding:4px 0">
+      <span>${i===0&&(p[u]||0)>0?"🏆 ":""}${esc(nomeDe(u))}</span><b>${p[u]||0} pt</b></div>`).join("")||"<small class='mut'>Sem participantes</small>"}</div>`;
+  Object.entries(porFunc).forEach(([f,us])=>{
+    const top=[...us].sort((a,b)=>(p[b]||0)-(p[a]||0))[0];
+    h+=`<div class="card"><h3>${esc(f)}</h3><div>🏆 ${esc(nomeDe(top))}: <b>${p[top]||0} pt</b></div></div>`;
+  });
+  h+=`<div class="hero"><h3>Por evento</h3><small class="mut">Pontos conquistados em cada evento.</small></div>`;
+  Object.entries(S.ev).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||"")).forEach(([evId,e])=>{
+    const pev={};
+    Object.values(S.tk).forEach(t=>{
+      if(t.evId===evId&&t.feito) (t.resps||[]).forEach(u=>pev[u]=(pev[u]||0)+1);
+    });
+    const ranking=Object.entries(pev).sort((a,b)=>b[1]-a[1]);
+    h+=`<div class="card"><b>${esc(e.nome)}</b>${ranking.length?ranking.map(([u,n],i)=>`<div class="row" style="justify-content:space-between;padding:4px 0">
+        <span>${i===0?"🏆 ":`${i+1}º `}${esc(nomeDe(u))}</span><b>${n} pt</b></div>`).join(""):`<p><small class="mut">Nenhuma tarefa concluída ainda.</small></p>`}</div>`;
+  });
+  return h;
+}
+
+function zonasDo(){
+  const z=S.ev[view.ev]?.zonas;
+  return z?.length?z:ZONAS_PADRAO;
+}
+const posDe=uid=>S.pos[`${view.ev}__${uid}`]||{};
+
+function agoraHa(t){
+  if(!t) return "";
+  const m=Math.round((Date.now()-t)/60000);
+  return m<1?"agora":m<60?`há ${m} min`:`há ${Math.round(m/60)} h`;
+}
+
+function zonaSelect(uid,zs){
+  const atual=posDe(uid).zona||"";
+  return `<select data-mv="${uid}" style="width:auto;min-width:140px">${["",...zs].map(z=>`<option value="${esc(z)}"${z===atual?" selected":""}>${z?esc(z):"— sem zona —"}</option>`).join("")}</select>`;
+}
+
+function telaOnde(){
+  const zs=zonasDo();
+  const ps=pessoas();
+  const grupos={}; zs.forEach(z=>grupos[z]=[]); grupos["Sem zona"]=[];
+  ps.forEach(([uid,p])=>{
+    const z=posDe(uid).zona;
+    grupos[z&&zs.includes(z)?z:"Sem zona"].push([uid,p]);
+  });
+  let h=`<div class="card"><b>Minha posição agora</b>
+      <div class="row" style="margin-top:8px">${zonaSelect(user.uid,zs)}</div>
+      <div class="row" style="margin-top:10px"><button class="${watchId!==null?"perigo":""}" data-a="toggleGps">${watchId!==null?"Parar de compartilhar localização":"Compartilhar minha localização"}</button></div>
+      <p><small class="mut">A localização só é enviada com esta página aberta e o compartilhamento ligado. Dentro de galpão o GPS pode errar alguns metros.</small></p></div>`;
+  Object.entries(grupos).forEach(([z,lista])=>{
+    h+=`<div class="card"><div class="tt"><b>${esc(z)}</b><span class="qtd">${lista.length}</span></div>
+      <div style="margin-top:6px">${lista.map(([uid,p])=>{
+        const q=posDe(uid);
+        return `<div class="row" style="padding:5px 0">${avatar(p,32)}
+          <span style="flex:1">${esc(p.nome)}${q.lat?`<br><small class="mut">${agoraHa(q.em)} · precisão ${q.prec||"?"} m</small>`:""}</span>
+          ${q.lat?`<a href="https://maps.google.com/?q=${q.lat},${q.lng}" target="_blank" rel="noopener">mapa ↗</a>`:""}</div>`;
+      }).join("")||`<small class="mut">Ninguém nesta zona</small>`}</div></div>`;
+  });
+  if(isAdmin()){
+    h+=`<div class="card"><b>Dividir a equipe</b>
+      <p><small class="mut">Escolha a zona de cada pessoa. Muda na hora para todo mundo.</small></p>
+      ${ps.map(([uid,p])=>`<div class="row" style="padding:5px 0">${avatar(p,28)}<span style="flex:1">${esc(p.nome)}</span>${zonaSelect(uid,zs)}</div>`).join("")||`<small class="mut">Cadastre a equipe primeiro.</small>`}</div>`;
+  }
+  return h;
+}
+
+function pararGPS(){
+  if(watchId!==null){ navigator.geolocation.clearWatch(watchId); watchId=null; }
+}
+
+function iniciarGPS(){
+  if(!navigator.geolocation){ toast("Este aparelho não tem GPS disponível"); return false; }
+  if(!view.ev) return false;
+  const ev=view.ev, ref=doc(db,"pos",`${ev}__${user.uid}`);
+  let ultimo=0;
+  watchId=navigator.geolocation.watchPosition(p=>{
+    const agora=Date.now();
+    if(agora-ultimo<20000) return;
+    ultimo=agora;
+    setDoc(ref,{evId:ev,uid:user.uid,lat:p.coords.latitude,lng:p.coords.longitude,prec:Math.round(p.coords.accuracy),em:agora},{merge:true}).catch(()=>{});
+  },err=>{
+    toast("Localização: "+err.message);
+    setDoc(ref,{compartilha:false},{merge:true}).catch(()=>{});
+    pararGPS(); render();
+  },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+  return true;
+}
+
+function parseLinha(l){
+  l=l.trim(); if(!l) return null;
+  let m=l.match(/^(\d+)\s*[xX×]\s+(.+)$/);
+  if(m) return {nome:m[2].trim(),qtd:+m[1]||1};
+  m=l.match(/^(.+?)\s*(?:;|\t|\s-\s)\s*(\d+)\s*$/);
+  if(m) return {nome:m[1].trim(),qtd:+m[2]||1};
+  return {nome:l,qtd:1};
+}
+
+function telaMat(){
+  const lista=Object.entries(S.mat).filter(([,m])=>m.evId===view.ev);
+  const tot=lista.reduce((s,[,m])=>s+(m.qtd||0),0);
+  const sep=lista.reduce((s,[,m])=>s+Math.min(m.sep||0,m.qtd||0),0);
+  const pct=tot?Math.round(sep/tot*100):0;
+  const pastas={};
+  lista.forEach(([id,m])=>{const f=m.fornecedor||"Sem fornecedor"; (pastas[f]=pastas[f]||[]).push([id,m]);});
+  const nomesPastas=Object.keys(pastas).sort((a,b)=>a.localeCompare(b));
+  let h=`<div class="progress"><span style="width:${pct}%"></span></div><small class="mut">${sep} de ${tot} separados · ${pct}%</small>`;
+  h+=nomesPastas.map(f=>{
+    const itens=pastas[f].sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+    const ps=itens.reduce((s,[,m])=>s+Math.min(m.sep||0,m.qtd||0),0);
+    const pt=itens.reduce((s,[,m])=>s+(m.qtd||0),0);
+    return `<details class="pasta" open><summary><span>📁 ${esc(f)}</span><span class="qtd">${ps}/${pt}</span></summary>
+      ${itens.map(([id,m])=>{
+        const ok=(m.sep||0)>=(m.qtd||0);
+        return `<div class="t ${ok?"ok":""}">
+          <div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${m.sep||0}/${m.qtd||0}</span></div>
+          ${m.link&&/^https:\/\//.test(m.link)?`<div style="margin-top:4px"><a href="${esc(m.link)}" target="_blank" rel="noopener">Abrir lista/PDF ↗</a></div>`:""}
+          <div class="row" style="margin-top:8px">
+            <button data-a="matMais" data-id="${id}">+1 separado</button>
+            <button class="ghost" data-a="matMenos" data-id="${id}">−1</button>
+            ${isAdmin()?`<button class="perigo" data-a="delMat" data-id="${id}">Apagar</button>`:""}
+          </div></div>`;
+      }).join("")}
+    </details>`;
+  }).join("")||`<p class="vazio">Sem materiais.</p>`;
+  if(isAdmin()){
+    h+=`<div class="card"><b>Adicionar materiais</b>
+      <input id="mtForn" list="fornl" type="text" placeholder="Fornecedor (nome da pasta)" style="margin-top:8px">
+      <datalist id="fornl">${nomesPastas.filter(f=>f!=="Sem fornecedor").map(f=>`<option value="${esc(f)}">`).join("")}</datalist>
+      <label>Um material por linha. Formatos: "Nome", "Nome;qtd", "Nome - qtd" ou "qtd x Nome"</label>
+      <textarea id="mtLote" rows="6" placeholder="Cabo XLR;4&#10;Par de PAR LED - 2&#10;3x Tripé"></textarea>
+      <label>Link https (opcional, vale para todos)</label>
+      <input id="mtLink" type="text" placeholder="https://...">
+      <div class="row" style="margin-top:12px"><button data-a="addMat">Adicionar à lista</button></div></div>`;
+  }
+  h+=`<div class="card"><b>Copiar lista</b><p><small>Copia a lista completa (qtd x nome) para colar no WhatsApp.</small></p>
+    <button class="ghost" data-a="copiarMat">Copiar lista</button></div>`;
+  return h;
+}
+
+async function addMat(){
+  const linhas=$("#mtLote").value.split("\n").map(parseLinha).filter(Boolean);
+  if(!linhas.length) return toast("Digite ao menos um material");
+  const link=$("#mtLink").value.trim();
+  await Promise.all(linhas.map(l=>salvar("mat",crypto.randomUUID(),{
+    evId:view.ev,nome:l.nome,qtd:l.qtd,sep:0,link,
+    fornecedor:$("#mtForn").value.trim()||"Sem fornecedor"
+  })));
+  toast(`${linhas.length} material(is) adicionado(s)`);
+}
+
+async function copiarMat(){
+  const grupos={};
+  Object.values(S.mat).filter(m=>m.evId===view.ev).forEach(m=>{
+    const f=m.fornecedor||"Sem fornecedor";
+    (grupos[f]=grupos[f]||[]).push(m);
+  });
+  const txt=Object.keys(grupos).sort((a,b)=>a.localeCompare(b)).map(f=>
+    `*${f}*\n`+grupos[f].sort((a,b)=>(a.nome||"").localeCompare(b.nome||"")).map(m=>`${m.qtd}x ${m.nome}`).join("\n")
+  ).join("\n\n");
+  if(!txt) return toast("Lista vazia");
+  try{ await navigator.clipboard.writeText(txt); toast("Lista copiada"); }
+  catch(_){ toast("Não consegui copiar. Selecione e copie manualmente."); }
+}
+
+function telaModelos(){
+  let h=Object.entries(S.mo).map(([id,m])=>`<div class="card"><b>${esc(m.nome)}</b>
+    <small class="mut"> · ${NOMES[m.fase]||""} · ${(m.tarefas||[]).length} tarefas</small>
+    <div class="row" style="margin-top:10px">
+      <button data-a="usarModelo" data-id="${id}">Usar neste evento</button>
+      ${isAdmin()?`<button class="perigo" data-a="delModelo" data-id="${id}">Apagar</button>`:""}
+    </div></div>`).join("")||`<p class="vazio">Nenhum modelo.</p>`;
+  if(isAdmin()){
+    h+=`<div class="card"><b>Novo modelo de checklist</b>
+      <input id="mNome" type="text" placeholder="Nome do modelo" style="margin-top:8px">
+      <select id="mFase" style="width:100%;margin-top:4px"><option value="montagem">Montagem</option><option value="desmontagem">Desmontagem</option></select>
+      <label>Tarefas (uma por linha)</label><textarea id="mTarefas" rows="5"></textarea>
+      <div class="row" style="margin-top:12px"><button data-a="salvarModelo">Salvar modelo</button></div></div>`;
+  }
+  return h;
+}
+
+async function salvarModelo(){
+  const nome=$("#mNome").value.trim();
+  const tarefas=$("#mTarefas").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!nome||!tarefas.length) return toast("Preencha nome e tarefas");
+  await salvar("mo",crypto.randomUUID(),{nome,fase:$("#mFase").value,tarefas});
+  toast("Modelo salvo");
+}
+
+async function usarModelo(id){
+  const m=S.mo[id];
+  if(!m) return;
+  await Promise.all((m.tarefas||[]).map((texto,i)=>salvar("tk",crypto.randomUUID(),{
+    evId:view.ev,fase:m.fase||"montagem",texto,prio:"media",dif:1,
+    resps:[],nota:0,feito:false,ordem:Date.now()+i,criadoPor:user.uid
+  })));
+  view.aba=m.fase||"montagem";
+  toast("Tarefas adicionadas ao evento");
+}
+
+document.addEventListener("change",e=>{
+  if(e.target.id==="fotoPerfil"&&e.target.files[0]){
+    editando=false;
+    lerFoto(e.target.files[0],300,d=>{pendingFoto=d;toast("Foto carregada. Clique em Salvar.");render();});
+  }
+  if(e.target.id==="eFoto"&&e.target.files[0]){
+    lerFoto(e.target.files[0],700,d=>{pendingFotoEv=d;toast("Foto carregada. Clique em Salvar evento.");});
+  }
+});
+
+document.addEventListener("click",async e=>{
+  const el=e.target.closest("[data-a]");
+  if(!el) return;
+  const a=el.dataset.a, id=el.dataset.id, v=el.dataset.v;
+  editando=false;
+  try{
+    switch(a){
+      case "login": await signInWithPopup(auth,new GoogleAuthProvider()); break;
+      case "sair": await signOut(auth); break;
+      case "salvarPerfil": await salvarPerfil(); render(); break;
+      case "perfil": view.perfil=true; render(); break;
+      case "cancelarPerfil": view.perfil=false; draftCor=null; render(); break;
+      case "cor": draftCor=v; render(); break;
+      case "status": await atualizar("pe",user.uid,{status:v}); break;
+      case "statusTexto": {
+        const t=$("#stTexto").value.trim();
+        if(t) await atualizar("pe",user.uid,{status:t});
+        break;
+      }
+      case "home": view.tela="home";view.ev=null;view.editEv=false;view.editResp=null;render(); break;
+      case "abrirEv": view.tela="evento";view.ev=id;view.aba="montagem";view.editEv=false;render(); break;
+      case "aba": view.aba=v; view.editResp=null; render(); break;
+      case "editEv": view.editEv=!view.editEv; render(); break;
+      case "salvarEv": await salvarEv(id||null); render(); break;
+      case "addTk": await addTk(v); break;
+      case "importarAntigas": await importarAntigas(); break;
+      case "feito": await atualizar("tk",id,{feito:!S.tk[id].feito}); break;
+      case "participar": {
+        const r=S.tk[id].resps||[];
+        await atualizar("tk",id,{resps:r.includes(user.uid)?r.filter(x=>x!==user.uid):[...r,user.uid]});
+        break;
+      }
+      case "editResp": view.editResp=id; render(); break;
+      case "closeResp": view.editResp=null; render(); break;
+      case "saveResp": {
+        const sel=[...document.querySelectorAll(`[data-pc="tr-${id}"]:checked`)].map(i=>i.value);
+        await atualizar("tk",id,{resps:sel});
+        view.editResp=null;
+        break;
+      }
+      case "nota": await atualizar("tk",id,{nota:+v}); break;
+      case "delTk": await duploToque("tk",id); break;
+      case "addMat": await addMat(); break;
+      case "copiarMat": await copiarMat(); break;
+      case "matMais": {
+        const m=S.mat[id];
+        if((m.sep||0)<(m.qtd||0)) await atualizar("mat",id,{sep:(m.sep||0)+1});
+        break;
+      }
+      case "matMenos": {
+        const m=S.mat[id];
+        if((m.sep||0)>0) await atualizar("mat",id,{sep:m.sep-1});
+        break;
+      }
+      case "delMat": await duploToque("mat",id); break;
+      case "salvarModelo": await salvarModelo(); break;
+      case "usarModelo": await usarModelo(id); break;
+      case "delModelo": await duploToque("mo",id); break;
+      case "qCor":
+        corNova=v;
+        document.querySelectorAll('[data-a="qCor"]').forEach(s=>s.classList.toggle("on",s.dataset.v===v));
+        break;
+      case "toggleGps": {
+        const ref=doc(db,"pos",`${view.ev}__${user.uid}`);
+        if(watchId!==null){
+          pararGPS();
+          await setDoc(ref,{compartilha:false},{merge:true});
+          toast("Localização desligada");
+        } else if(iniciarGPS()){
+          await setDoc(ref,{compartilha:true},{merge:true});
+          toast("Compartilhando localização");
+        }
+        render();
+        break;
+      }
+      case "filtro": view.filtro=v; render(); break;
+      case "mover": {
+        const t=S.tk[id];
+        if(!t) break;
+        const lista=tarefasDo(view.ev,t.fase).map(([k])=>k);
+        const i=lista.indexOf(id), j=i+(+v);
+        if(i<0||j<0||j>=lista.length) break;
+        [lista[i],lista[j]]=[lista[j],lista[i]];
+        await Promise.all(lista.map((k,idx)=>atualizar("tk",k,{ordem:idx+1})));
+        break;
+      }
+      case "addPessoa": await addPessoa(); break;
+      case "delPessoa": await duploToque("pe",id); break;
+    }
+  }catch(err){
+    toast("Erro: "+(err.code||err.message));
+  }
+  if(pendRender) render();
+});
+</script>
+</body>
+</html>
