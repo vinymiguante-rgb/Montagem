@@ -695,6 +695,14 @@ async function confirmaAcao(key,fn){
   await fn();
 }
 
+function rodapeHk(path){
+  if(!isAdmin()) return "";
+  const id="cola_"+path.replace(/\./g,"_");
+  return `<details class="pasta" style="margin:10px 0 0"><summary>Colar nomes da lista</summary>
+    <textarea id="${id}" rows="5" placeholder="Uma linha por canal. A primeira linha vai para o canal 1, a segunda para o 2..." style="width:100%;margin-top:6px"></textarea>
+    <div class="row" style="margin-top:8px"><button class="sec" data-a="hkColar" data-v="${path}">Preencher na ordem</button><button data-a="hkAddRow" data-v="${path}">+ Adicionar canal</button></div></details>`;
+}
+
 function linhasHk(path,arr,rotulos){
   const adm=isAdmin();
   return arr.map((c,i)=>`<div class="hkrow">
@@ -702,7 +710,8 @@ function linhasHk(path,arr,rotulos){
       ${adm?`<input data-hk="${path}.${i}.dest" value="${esc(c.dest)}" placeholder="Destino" class="${temDest(c)?"ok":"gap"}">
         <input class="obs" data-hk="${path}.${i}.obs" value="${esc(c.obs)}" placeholder="Obs.">
         <button class="mini" data-a="hkMove" data-v="${path}|${i}|-1" aria-label="Subir">▲</button>
-        <button class="mini" data-a="hkMove" data-v="${path}|${i}|1" aria-label="Descer">▼</button>`
+        <button class="mini" data-a="hkMove" data-v="${path}|${i}|1" aria-label="Descer">▼</button>
+        <button class="mini perigo" data-a="hkDelRow" data-v="${path}|${i}" aria-label="Excluir canal">✕</button>`
         :`<span class="${temDest(c)?"":"mut"}">${esc(c.dest)||"— pendente —"}${c.obs?` <small class="mut">(${esc(c.obs)})</small>`:""}</span>`}
     </div>`).join("");
 }
@@ -719,18 +728,18 @@ function telaRacks(){
 
   let h=barra;
   RACKS.forEach(([s,n])=>{
-    h+=`<div class="card"><div class="tt"><b>${n}</b><span class="qtd">${cnt(d.racks[s])}/24</span></div>${linhasHk(`racks.${s}`,d.racks[s])}</div>`;
+    h+=`<div class="card"><div class="tt"><b>${n}</b><span class="qtd">${cnt(d.racks[s])}/${d.racks[s].length}</span></div>${linhasHk(`racks.${s}`,d.racks[s])}${rodapeHk(`racks.${s}`)}</div>`;
   });
   d.cvts.forEach((c,ci)=>{
-    h+=`<div class="card"><div class="tt"><b>${esc(c.nome)}</b><span class="qtd">${cnt(c.vias)}/16</span></div>
+    h+=`<div class="card"><div class="tt"><b>${esc(c.nome)}</b><span class="qtd">${cnt(c.vias)}/${c.vias.length}</span></div>
       <small class="mut">${c.tipo==="backup"?"Backup":"Principal"}${c.fibra?` · fibra ${esc(c.fibra)}`:""}</small>
-      ${linhasHk(`cvts.${ci}.vias`,c.vias)}
+      ${linhasHk(`cvts.${ci}.vias`,c.vias)}${rodapeHk(`cvts.${ci}.vias`)}
       ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="hkDel" data-v="cvts:${ci}">Remover CVT</button></div>`:""}</div>`;
   });
   d.mfs.forEach((m,mi)=>{
-    h+=`<div class="card"><div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${cnt(m.cores)}/6</span></div>
+    h+=`<div class="card"><div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${cnt(m.cores)}/${m.cores.length}</span></div>
       <small class="mut">Multicabo por cores</small>
-      ${linhasHk(`mfs.${mi}.cores`,m.cores,MF_CORES.map((n,i)=>`${n} (${i+1})`))}
+      ${linhasHk(`mfs.${mi}.cores`,m.cores,m.cores.map((_,i)=>MF_CORES[i]?`${MF_CORES[i]} (${i+1})`:String(i+1)))}${rodapeHk(`mfs.${mi}.cores`)}
       ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="hkDel" data-v="mfs:${mi}">Remover MF</button></div>`:""}</div>`;
   });
   if(adm){
@@ -829,7 +838,7 @@ function textoRelHk(d){
   };
   L.push("MAPA DE HACK","");
   RACKS.forEach(([s,nm])=>{
-    L.push(`${nm.toUpperCase()} (24 canais)`);
+    L.push(`${nm.toUpperCase()} (${d.racks[s].length} canais)`);
     d.racks[s].forEach((c,i)=>lin(`Linha ${String(i+1).padStart(2,"0")}`,c));
     L.push("");
   });
@@ -1096,6 +1105,34 @@ document.addEventListener("click",async e=>{
       case "hkCopiar": {
         try{ await navigator.clipboard.writeText(textoRelHk(hkDo())); toast("Relatório copiado"); }
         catch(_){ toast("Não consegui copiar. Selecione o texto."); }
+        break;
+      }
+      case "hkAddRow": {
+        const d=cloneHk();
+        getPath(d,v).push({dest:"",obs:""});
+        S.hk[view.ev]=d; saveHk(view.ev); render();
+        break;
+      }
+      case "hkDelRow": {
+        await confirmaAcao("del:"+v, ()=>{
+          const [path,i]=v.split("|");
+          const d=cloneHk();
+          getPath(d,path).splice(+i,1);
+          S.hk[view.ev]=d; saveHk(view.ev); toast("Canal excluído"); render();
+        });
+        break;
+      }
+      case "hkColar": {
+        const id="cola_"+v.replace(/\./g,"_");
+        const linhas=$("#"+id).value.split(/\r?\n/)
+          .map(s=>s.replace(/^\s*\d+\s*[-.)–:]\s*/,"").trim()).filter(Boolean);
+        if(!linhas.length){ toast("Cole os nomes primeiro"); break; }
+        await confirmaAcao("colar:"+v, ()=>{
+          const d=cloneHk();
+          const arr=getPath(d,v);
+          linhas.forEach((t,k)=>{ if(!arr[k]) arr.push({dest:"",obs:""}); arr[k].dest=t; });
+          S.hk[view.ev]=d; saveHk(view.ev); toast(`${linhas.length} nomes colados`); render();
+        });
         break;
       }
       case "hkMove": {
