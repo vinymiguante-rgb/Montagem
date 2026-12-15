@@ -76,6 +76,12 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 .faixa-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .faixa-stats span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
 .secao{font-size:18px;margin:18px 2px 6px}
+.hkrow{display:flex;gap:6px;align-items:center;margin:6px 0}
+.hkrow input{width:auto;flex:1;min-width:0;font-size:16px;padding:9px 10px;margin:0}
+.hkrow input.obs{flex:.6}
+.hkrow input.gap{border-color:#f59e0b}
+.hkrow input.ok{border-color:#22c55e}
+.hknum{min-width:34px;color:var(--mut);font-size:13px;text-align:center}
 .pasta{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:12px 0;padding:0 12px 8px}
 .pasta summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-weight:700;font-size:16px}
 .pasta summary::-webkit-details-marker{display:none}
@@ -112,7 +118,8 @@ const CORES=["#f4a261","#e76f51","#2a9d8f","#e9c46a","#8ecae6","#b5179e","#90be6
 const STATUS=["Almoçando","No banheiro","Ocupado","Sem sinal","Buscando material","Disponível"];
 const FUNCOES_BASE=["Técnico","Montador","Líder","Eletricista"];
 const PRIO={alta:"Altíssima",media:"Média",baixa:"Baixa"};
-const NOMES={montagem:"Montagem",desmontagem:"Desmontagem",pendencias:"Pendências",trofeus:"🏆 Troféus",materiais:"Materiais",modelos:"Modelos",onde:"📍 Onde está"};
+const NOMES={montagem:"Montagem",desmontagem:"Desmontagem",pendencias:"Pendências",trofeus:"🏆 Troféus",materiais:"Materiais",modelos:"Modelos",onde:"📍 Onde está",racks:"📡 Racks"};
+const MF_CORES=["Verde","Amarelo","Branco","Azul","Vermelho","Cinza"];
 const ZONAS_PADRAO=["House","Plantão","Painel 3","Cúpula 2"];
 // Tarefas do app antigo (evento 3X3). Ids fixos (old-1..6) para não duplicar se importar de novo.
 const ANTIGAS=[
@@ -126,9 +133,10 @@ const ANTIGAS=[
 
 let user=null, listening=false, pronto=false, pendingDel=null, pendingFoto=null, pendingFotoEv=null, draftCor=null;
 let editando=false, pendRender=false;
-let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{}};
+let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{},hk:{}};
 let watchId=null, autoGps=false;
-let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null,filtro:"todas"};
+let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null,filtro:"todas",hkModo:"mapa",hkPrev:null,hkTexto:""};
+let confirmaKey=null;
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -197,6 +205,7 @@ function ouvir(){
   onSnapshot(collection(db,"tk"),s=>{S.tk={};s.forEach(d=>S.tk[d.id]=d.data());render();},erro);
   onSnapshot(collection(db,"mat"),s=>{S.mat={};s.forEach(d=>S.mat[d.id]=d.data());render();},erro);
   onSnapshot(collection(db,"pos"),s=>{S.pos={};s.forEach(d=>S.pos[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"hk"),s=>{S.hk={};s.forEach(d=>S.hk[d.id]=d.data());render();},erro);
 }
 
 onAuthStateChanged(auth,u=>{
@@ -206,7 +215,10 @@ onAuthStateChanged(auth,u=>{
 });
 
 // Enquanto você digita num formulário, não redesenha a tela (senão o texto some)
-document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#app"))editando=true;});
+document.addEventListener("input",e=>{
+  if(e.target.closest&&e.target.closest("#app"))editando=true;
+  if(e.target.dataset&&e.target.dataset.hk){ saveHk(setHk(e.target.dataset.hk,e.target.value)); }
+});
 document.addEventListener("change",e=>{
   if(e.target.dataset&&e.target.dataset.mv){
     // Troca de zona salva na hora; não precisa redesenhar a tela inteira
@@ -390,7 +402,8 @@ function telaEvento(){
     trofeus:telaTrofeus,
     materiais:telaMat,
     modelos:telaModelos,
-    onde:telaOnde
+    onde:telaOnde,
+    racks:telaRacks
   };
   return h+(telas[view.aba]||telas.montagem)();
 }
@@ -609,6 +622,186 @@ function iniciarGPS(){
   return true;
 }
 
+// ===== Racks e CVTs (mapa de hack) =====
+const vazioHk=n=>Array.from({length:n},()=>({dest:"",obs:""}));
+const hkVazio=()=>({racks:{L:vazioHk(24),R:vazioHk(24)},cvts:[],mfs:[]});
+const hkDo=()=>S.hk[view.ev]||hkVazio();
+const cloneHk=()=>JSON.parse(JSON.stringify(hkDo()));
+const temDest=x=>String(x?.dest||"").trim()!=="";
+
+function setHk(path,val){
+  const ev=view.ev;
+  if(!S.hk[ev]) S.hk[ev]=hkVazio();
+  const p=path.split(".");
+  let o=S.hk[ev];
+  for(let i=0;i<p.length-1;i++) o=o[p[i]];
+  o[p[p.length-1]]=val;
+  return ev;
+}
+
+let hkTimer=null;
+function saveHk(ev){
+  clearTimeout(hkTimer);
+  hkTimer=setTimeout(()=>{
+    setDoc(doc(db,"hk",ev),clean(S.hk[ev])).catch(err=>toast("Erro ao salvar: "+err.code));
+  },400);
+}
+
+async function confirmaAcao(key,fn){
+  if(confirmaKey!==key){
+    confirmaKey=key;
+    toast("Toque de novo para confirmar");
+    setTimeout(()=>{if(confirmaKey===key)confirmaKey=null},4000);
+    return;
+  }
+  confirmaKey=null;
+  await fn();
+}
+
+function linhasHk(path,arr,rotulos){
+  const adm=isAdmin();
+  return arr.map((c,i)=>`<div class="hkrow">
+      <span class="hknum">${rotulos?esc(rotulos[i]):i+1}</span>
+      ${adm?`<input data-hk="${path}.${i}.dest" value="${esc(c.dest)}" placeholder="Destino" class="${temDest(c)?"ok":"gap"}">
+        <input class="obs" data-hk="${path}.${i}.obs" value="${esc(c.obs)}" placeholder="Obs.">`
+        :`<span class="${temDest(c)?"":"mut"}">${esc(c.dest)||"— pendente —"}${c.obs?` <small class="mut">(${esc(c.obs)})</small>`:""}</span>`}
+    </div>`).join("");
+}
+
+function telaRacks(){
+  const adm=isAdmin(), modo=view.hkModo||"mapa", d=hkDo();
+  const cnt=l=>l.filter(temDest).length;
+  const abas=[["mapa","Mapa"],["relatorio","Relatório"]].concat(adm?[["colar","Colar lista"]]:[]);
+  const barra=`<div class="row wrap" style="margin:8px 0">${abas.map(([k,n])=>`<span class="chip${modo===k?" on":""}" data-a="hkModo" data-v="${k}">${n}</span>`).join("")}</div>`;
+  if(modo==="colar") return barra+telaColarHk();
+  if(modo==="relatorio") return barra+`<div class="card"><b>Relatório para a equipe</b>
+    <pre style="white-space:pre-wrap;font-size:13px;margin-top:8px">${esc(textoRelHk(d))}</pre>
+    <div class="row" style="margin-top:10px"><button data-a="hkCopiar">Copiar texto</button></div></div>`;
+
+  let h=barra;
+  ["L","R"].forEach(s=>{
+    h+=`<div class="card"><div class="tt"><b>Rack ${s}</b><span class="qtd">${cnt(d.racks[s])}/24</span></div>${linhasHk(`racks.${s}`,d.racks[s])}</div>`;
+  });
+  d.cvts.forEach((c,ci)=>{
+    h+=`<div class="card"><div class="tt"><b>${esc(c.nome)}</b><span class="qtd">${cnt(c.vias)}/16</span></div>
+      <small class="mut">${c.tipo==="backup"?"Backup":"Principal"}${c.fibra?` · fibra ${esc(c.fibra)}`:""}</small>
+      ${linhasHk(`cvts.${ci}.vias`,c.vias)}
+      ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="hkDel" data-v="cvts:${ci}">Remover CVT</button></div>`:""}</div>`;
+  });
+  d.mfs.forEach((m,mi)=>{
+    h+=`<div class="card"><div class="tt"><b>${esc(m.nome)}</b><span class="qtd">${cnt(m.cores)}/6</span></div>
+      <small class="mut">Multicabo por cores</small>
+      ${linhasHk(`mfs.${mi}.cores`,m.cores,MF_CORES.map((n,i)=>`${n} (${i+1})`))}
+      ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="hkDel" data-v="mfs:${mi}">Remover MF</button></div>`:""}</div>`;
+  });
+  if(adm){
+    h+=`<div class="card"><b>Nova CVT</b>
+      <input id="cvtNome" type="text" placeholder="Nome (ex: CVT L)" style="margin-top:8px">
+      <select id="cvtTipo" style="width:100%;margin-top:4px"><option value="principal">Principal</option><option value="backup">Backup</option></select>
+      <input id="cvtFibra" type="text" placeholder="Fibra / origem (opcional)" style="margin-top:4px">
+      <div class="row" style="margin-top:10px"><button data-a="hkAddCvt">Adicionar CVT (16 vias)</button></div></div>
+    <div class="card"><b>Novo MF</b>
+      <input id="mfNome" type="text" placeholder="Nome (ex: MF 1)" style="margin-top:8px">
+      <div class="row" style="margin-top:10px"><button data-a="hkAddMf">Adicionar MF (6 cores)</button></div></div>`;
+  }
+  return h;
+}
+
+function telaColarHk(){
+  const p=view.hkPrev;
+  return `<div class="card"><b>Colar lista</b>
+      <p><small class="mut">Cole a lista como você escreve. "Rack L" ou "Rack R" abre o rack. "CVT ..." abre uma CVT (escreva "backup" no nome para backup). "MF 1" abre um MF. Depois, cada linha com número é um canal, via ou cor: "8 Lateral L", ou "1-5 Pórtico R" para um intervalo.</small></p>
+      <textarea id="hkTexto" rows="8" style="width:100%;margin-top:8px">${esc(view.hkTexto||"")}</textarea>
+      <div class="row" style="margin-top:10px"><button class="sec" data-a="hkAnalisar">Analisar</button>${p?`<button data-a="hkConfirmar">Confirmar e preencher</button>`:""}</div></div>
+    ${p?`<div class="card"><b>Prévia</b>${previaHk(p)}</div>`:""}`;
+}
+
+function previaHk(p){
+  const n=o=>Object.keys(o).length;
+  return `<p>Rack L: <b>${n(p.racks.L)}</b> canais · Rack R: <b>${n(p.racks.R)}</b> canais</p>
+    <ul style="padding-left:18px">${p.cvts.map(c=>`<li>${esc(c.nome)} (${c.tipo}): <b>${n(c.vias)}</b> vias</li>`).join("")}${p.mfs.map(m=>`<li>${esc(m.nome)}: <b>${n(m.cores)}</b> cores</li>`).join("")}</ul>
+    ${p.ign.length?`<p class="warn">Não reconheci estas linhas (não foram importadas):</p><ul class="warn" style="padding-left:18px">${p.ign.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`;
+}
+
+function parseHk(texto){
+  const r={racks:{L:{},R:{}},cvts:[],mfs:[],ign:[]};
+  let sec=null;
+  texto.split(/\r?\n/).forEach(raw=>{
+    const l=raw.replace(/[\u{1F000}-\u{1FAFF}☀-➿️]/gu,"").replace(/\s+/g," ").trim();
+    if(!l) return;
+    let m;
+    if((m=l.match(/^rack\s*([lr])\b/i))){ sec={t:"rack",s:m[1].toUpperCase()}; return; }
+    if((m=l.match(/^(cvt\s*[a-z0-9]*)\b/i))){
+      const f=(l.match(/fibra\s*([\d\s-]+)/i)||[])[1];
+      const c={nome:m[1].toUpperCase(),tipo:/backup/i.test(l)?"backup":"principal",fibra:f?f.trim():"",vias:{}};
+      r.cvts.push(c); sec={t:"cvt",o:c}; return;
+    }
+    if((m=l.match(/^mf\s*([a-z0-9]*)/i))){
+      const mf={nome:`MF ${m[1]}`.trim().toUpperCase(),cores:{}};
+      r.mfs.push(mf); sec={t:"mf",o:mf}; return;
+    }
+    const it=l.match(/^(\d+)\s*(?:-\s*(\d+))?\s*[-–.:)]*\s*(.*)$/);
+    if(!it||!sec){ r.ign.push(l); return; }
+    let a=+it[1], b=it[2]?+it[2]:a;
+    const txt=it[3].trim();
+    if(!txt) return;
+    if(b<a){ const t=a; a=b; b=t; }
+    for(let n=a;n<=b;n++){
+      if(sec.t==="rack"&&n>=1&&n<=24) r.racks[sec.s][n]=txt;
+      else if(sec.t==="cvt"&&n>=1&&n<=16) sec.o.vias[n]=txt;
+      else if(sec.t==="mf"&&n>=1&&n<=6) sec.o.cores[n]=txt;
+    }
+  });
+  return r;
+}
+
+function aplicaHk(p){
+  const d=cloneHk();
+  let n=0;
+  ["L","R"].forEach(s=>Object.entries(p.racks[s]).forEach(([k,v])=>{ d.racks[s][+k-1].dest=v; n++; }));
+  p.cvts.forEach(c=>{
+    let a=d.cvts.find(x=>x.nome.toLowerCase()===c.nome.toLowerCase());
+    if(!a){ a={nome:c.nome,tipo:c.tipo,fibra:c.fibra,vias:vazioHk(16)}; d.cvts.push(a); }
+    else { a.tipo=c.tipo; if(c.fibra) a.fibra=c.fibra; }
+    Object.entries(c.vias).forEach(([k,v])=>{ a.vias[+k-1].dest=v; n++; });
+  });
+  p.mfs.forEach(m=>{
+    let a=d.mfs.find(x=>x.nome.toLowerCase()===m.nome.toLowerCase());
+    if(!a){ a={nome:m.nome,cores:vazioHk(6)}; d.mfs.push(a); }
+    Object.entries(m.cores).forEach(([k,v])=>{ a.cores[+k-1].dest=v; n++; });
+  });
+  return {d,n};
+}
+
+function textoRelHk(d){
+  const L=[]; let pend=0;
+  const lin=(rot,it)=>{
+    const dd=String(it.dest||"").trim(); if(!dd) pend++;
+    const o=String(it.obs||"").trim();
+    L.push(`  ${rot} - ${dd||"[PENDENTE]"}${o?`  (${o})`:""}`);
+  };
+  L.push("MAPA DE HACK","");
+  ["L","R"].forEach(s=>{
+    L.push(`RACK ${s} (24 canais)`);
+    d.racks[s].forEach((c,i)=>lin(`Linha ${String(i+1).padStart(2,"0")}`,c));
+    L.push("");
+  });
+  if(!d.cvts.length) L.push("CVTs: nenhuma cadastrada.");
+  d.cvts.forEach(c=>{
+    L.push(`CVT ${c.tipo==="backup"?"BACKUP":"PRINCIPAL"} - ${c.nome}${c.fibra?` (${c.fibra})`:""}`);
+    c.vias.forEach((v,i)=>lin(`Via ${String(i+1).padStart(2,"0")}`,v));
+    L.push("");
+  });
+  if(!d.mfs.length) L.push("MFs: nenhum cadastrado.");
+  d.mfs.forEach(m=>{
+    L.push(`MF - ${m.nome}`);
+    m.cores.forEach((c,si)=>lin(`${MF_CORES[si]} (${si+1})`,c));
+    L.push("");
+  });
+  L.push(`Pendências: ${pend} itens sem destino.`);
+  return L.join("\n");
+}
+
 function parseLinha(l){
   l=l.trim(); if(!l) return null;
   let m=l.match(/^(\d+)\s*[xX×]\s+(.+)$/);
@@ -815,6 +1008,47 @@ document.addEventListener("click",async e=>{
         if(i<0||j<0||j>=lista.length) break;
         [lista[i],lista[j]]=[lista[j],lista[i]];
         await Promise.all(lista.map((k,idx)=>atualizar("tk",k,{ordem:idx+1})));
+        break;
+      }
+      case "hkModo": view.hkModo=v; render(); break;
+      case "hkAddCvt": {
+        const nome=$("#cvtNome").value.trim();
+        if(!nome){ toast("Dê um nome à CVT"); break; }
+        const d=cloneHk();
+        d.cvts.push({nome,tipo:$("#cvtTipo").value,fibra:$("#cvtFibra").value.trim(),vias:vazioHk(16)});
+        S.hk[view.ev]=d; saveHk(view.ev); toast("CVT adicionada");
+        break;
+      }
+      case "hkAddMf": {
+        const nome=$("#mfNome").value.trim();
+        if(!nome){ toast("Dê um nome ao MF"); break; }
+        const d=cloneHk();
+        d.mfs.push({nome,cores:vazioHk(6)});
+        S.hk[view.ev]=d; saveHk(view.ev); toast("MF adicionado");
+        break;
+      }
+      case "hkDel": await confirmaAcao(v, ()=>{
+        const [k,i]=v.split(":");
+        const d=cloneHk(); d[k].splice(+i,1);
+        S.hk[view.ev]=d; saveHk(view.ev); toast("Removido");
+      }); break;
+      case "hkAnalisar": {
+        const t=$("#hkTexto").value;
+        if(!t.trim()){ toast("Cole a lista primeiro"); break; }
+        view.hkTexto=t; view.hkPrev=parseHk(t); render();
+        break;
+      }
+      case "hkConfirmar": {
+        const {d,n}=aplicaHk(view.hkPrev);
+        S.hk[view.ev]=d; saveHk(view.ev);
+        view.hkPrev=null; view.hkTexto=""; view.hkModo="mapa";
+        toast(`${n} campos preenchidos`);
+        render();
+        break;
+      }
+      case "hkCopiar": {
+        try{ await navigator.clipboard.writeText(textoRelHk(hkDo())); toast("Relatório copiado"); }
+        catch(_){ toast("Não consegui copiar. Selecione o texto."); }
         break;
       }
       case "addPessoa": await addPessoa(); break;
