@@ -121,6 +121,24 @@ select option{background:#0f1218;color:#e8edf7}
 .pos3 .pod-base{background:linear-gradient(180deg,#fb923c,#9a3412)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2433;border:1px solid var(--line);padding:11px 16px;border-radius:12px;z-index:9;max-width:90%;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 a{color:#8ab4ff}
+/* ===== Visual novo ===== */
+:root{--bg:#0b0a1f;--card:#16132e;--card2:#1f1a3d;--line:#362e6b;--txt:#f5f3ff;--mut:#b7b0d9;--acc:#8b5cf6;--acc2:#ec4899;--ok:#10b981;--warn:#f59e0b;--bad:#f43f5e}
+body{background:radial-gradient(900px 520px at 0% -10%,rgba(139,92,246,.45),transparent 60%),radial-gradient(700px 420px at 110% 10%,rgba(236,72,153,.30),transparent 60%),var(--bg)}
+button{background:linear-gradient(135deg,#8b5cf6,#ec4899);box-shadow:0 8px 22px rgba(236,72,153,.28)}
+button.sec{background:#2a2350;box-shadow:none;border:1px solid #4c3f8f}
+.card{background:linear-gradient(160deg,rgba(139,92,246,.16),rgba(236,72,153,.06) 45%,rgba(22,19,46,.96));border:1px solid rgba(167,139,250,.35);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.topbar{background:rgba(11,10,31,.88);border-bottom:1px solid rgba(167,139,250,.35)}
+.tabs button.on,.chip.on{background:linear-gradient(135deg,#8b5cf6,#ec4899);border-color:transparent;color:#fff}
+.qtd{background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff}
+.pasta{background:linear-gradient(160deg,rgba(139,92,246,.16),rgba(22,19,46,.96));border-color:rgba(167,139,250,.35)}
+.secao{background:linear-gradient(90deg,#c4b5fd,#f9a8d4,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+input[type=text],input[type=number],input[type=email],select,textarea{background:#0f0c25;border-color:#4c3f8f}
+input:focus,select:focus,textarea:focus{border-color:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.25)}
+.trilha{background:rgba(11,10,31,.92)}
+.trilha a{background:linear-gradient(135deg,#2a2350,#3b2a66);border-color:#5b4aa8;color:#fff;font-weight:600}
+.trilha a:hover{background:linear-gradient(135deg,#8b5cf6,#ec4899)}
+.mfhl{background:rgba(236,72,153,.14)}
+.badge-mf{color:#f9a8d4}
 </style>
 </head>
 <body>
@@ -128,7 +146,7 @@ a{color:#8ab4ff}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot,query,where,documentId} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({
   apiKey:"AIzaSyB_S7z32jYyHaifXnGkRjYUt8HMGmhmAak",
@@ -223,15 +241,42 @@ function lerFoto(file,max,cb){
   r.readAsDataURL(file);
 }
 
+let unsubFilhos=[];
+
+function podeVerEv(id){
+  if(isAdmin()) return true;
+  const a=S.ev[id]?.acesso;
+  if(!a) return true;
+  const email=(user?.email||"").toLowerCase();
+  return a.includes("*")||a.includes(email);
+}
+
+function ouvirFilhos(){
+  unsubFilhos.forEach(f=>f()); unsubFilhos=[];
+  const erro=err=>toast("Sem permissão: "+err.code);
+  const ids=Object.keys(S.ev);
+  const lista=(nome,campo)=>{
+    if(isAdmin()) return collection(db,nome);
+    return query(collection(db,nome), where(campo,"in",ids.length?ids.slice(0,30):["_"]));
+  };
+  unsubFilhos.push(onSnapshot(lista("tk","evId"),s=>{S.tk={};s.forEach(d=>S.tk[d.id]=d.data());render();},erro));
+  unsubFilhos.push(onSnapshot(lista("mat","evId"),s=>{S.mat={};s.forEach(d=>S.mat[d.id]=d.data());render();},erro));
+  unsubFilhos.push(onSnapshot(lista("pos","evId"),s=>{S.pos={};s.forEach(d=>S.pos[d.id]=d.data());render();},erro));
+  unsubFilhos.push(onSnapshot(lista("hk",documentId()),s=>{S.hk={};s.forEach(d=>S.hk[d.id]=d.data());render();},erro));
+}
+
 function ouvir(){
   const erro=err=>toast("Sem permissão: "+err.code);
+  const email=(user.email||"").toLowerCase();
   onSnapshot(collection(db,"pe"),s=>{S.pe={};s.forEach(d=>S.pe[d.id]=d.data());pronto=true;render();},erro);
-  onSnapshot(collection(db,"ev"),s=>{S.ev={};s.forEach(d=>S.ev[d.id]=d.data());render();},erro);
+  const evQ=isAdmin()?collection(db,"ev"):query(collection(db,"ev"),where("acesso","array-contains-any",[email,"*"]));
+  onSnapshot(evQ,s=>{
+    S.ev={};
+    s.forEach(d=>S.ev[d.id]=d.data());
+    if(isAdmin()) s.forEach(d=>{ if(!d.data().acesso) updateDoc(doc(db,"ev",d.id),{acesso:["*"]}).catch(()=>{}); });
+    ouvirFilhos(); render();
+  },erro);
   onSnapshot(collection(db,"mo"),s=>{S.mo={};s.forEach(d=>S.mo[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"tk"),s=>{S.tk={};s.forEach(d=>S.tk[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"mat"),s=>{S.mat={};s.forEach(d=>S.mat[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"pos"),s=>{S.pos={};s.forEach(d=>S.pos[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"hk"),s=>{S.hk={};s.forEach(d=>S.hk[d.id]=d.data());render();},erro);
 }
 
 onAuthStateChanged(auth,u=>{
@@ -335,7 +380,7 @@ async function salvarPerfil(){
 }
 
 function telaHome(){
-  const evs=Object.entries(S.ev).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+  const evs=Object.entries(S.ev).filter(([id])=>podeVerEv(id)).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
   const primeiro=(meuPe().nome||"").split(" ")[0];
   let h=`<div class="faixa">
       <small>Montagem do Evento</small>
@@ -389,12 +434,24 @@ async function addPessoa(){
 
 function formEvento(id){
   const e=(id&&S.ev[id])||{};
+  const acesso=e.acesso||[];
+  const todos=acesso.includes("*");
+  const pessoasComEmail=pessoas().filter(([,p])=>p.email);
+  const lista=pessoasComEmail.map(([,p])=>{
+    const em=p.email.toLowerCase();
+    return `<label class="pchk"><input type="checkbox" data-acc value="${esc(em)}" ${acesso.includes(em)?"checked":""}>${avatar(p,26)}<span>${esc(p.nome)}</span></label>`;
+  }).join("")||`<small class="mut">Ninguém com e-mail cadastrado ainda. Sem e-mail, a pessoa não consegue entrar.</small>`;
   return `<div class="card"><b>${id?"Editar evento":"Novo evento"}</b>
     <label>Nome</label><input id="eNome" type="text" value="${esc(e.nome||"")}">
     <label>Local</label><input id="eLocal" type="text" value="${esc(e.local||"")}">
     <label>Informações</label><textarea id="eInfo" rows="3">${esc(e.info||"")}</textarea>
     <label>Zonas do evento (uma por linha)</label><textarea id="eZonas" rows="4">${esc((e.zonas||ZONAS_PADRAO).join("\n"))}</textarea>
     <label>Foto do evento (opcional)</label><input id="eFoto" type="file" accept="image/*">
+    <div style="margin-top:14px"><b>Quem pode ver este evento</b>
+      <p><small class="mut">Você (admin) vê sempre. Marque só quem deve ter acesso.</small></p>
+      <label class="pchk"><input type="checkbox" id="accTodos" ${todos?"checked":""}><span><b>Todos da equipe</b></span></label>
+      ${lista}
+    </div>
     <div class="row" style="margin-top:12px"><button data-a="salvarEv" data-id="${id||""}">Salvar evento</button></div></div>`;
 }
 
@@ -403,12 +460,16 @@ async function salvarEv(id){
   if(!nome) return toast("Dê um nome ao evento");
   const atual=(id&&S.ev[id])||{};
   const novoId=id||crypto.randomUUID();
+  const acesso=$("#accTodos")?.checked
+    ? ["*"]
+    : [...document.querySelectorAll("[data-acc]:checked")].map(x=>x.value);
   await salvar("ev",novoId,{
     nome,
     local:$("#eLocal").value.trim(),
     info:$("#eInfo").value.trim(),
     zonas:$("#eZonas")?.value.split("\n").map(s=>s.trim()).filter(Boolean)||ZONAS_PADRAO,
-    foto:pendingFotoEv??atual.foto??null
+    foto:pendingFotoEv??atual.foto??null,
+    acesso
   });
   pendingFotoEv=null;
   view.editEv=false;
@@ -419,6 +480,7 @@ async function salvarEv(id){
 function telaEvento(){
   const id=view.ev, e=S.ev[id];
   if(!e) return `<p class="vazio">Evento não encontrado.</p>`;
+  if(!podeVerEv(id)) return `<p class="vazio">Você não tem acesso a este evento.</p>`;
   let h=`<div class="card evhero">${e.foto?`<img src="${e.foto}" alt="">`:""}
     <div class="in"><h2>${esc(e.nome)}</h2><small>${esc(e.local||"")}</small>${e.info?`<p>${esc(e.info)}</p>`:""}
     ${isAdmin()?`<div style="margin-top:10px"><button class="sec" data-a="editEv">${view.editEv?"Fechar edição":"Editar evento"}</button></div>`:""}</div></div>`;
