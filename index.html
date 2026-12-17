@@ -88,6 +88,10 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 .hkrow.falha{border-left:3px solid #ef4444;padding-left:4px}
 .stbtn{min-width:36px;font-size:15px;padding:0}
 .stico{min-width:24px;text-align:center}
+.mfhl{background:rgba(59,130,246,.14);border-radius:10px;padding:2px 4px}
+.badge-mf{font-size:11px;color:#93c5fd;white-space:nowrap;flex-basis:100%}
+.mfrow .alvo{flex:1.3;min-width:0;font-size:14px;padding:8px;background:#0f1218;color:#e8edf7;border:1px solid var(--line);border-radius:10px}
+.mfrow .linha{width:66px;flex:0 0 66px;font-size:16px;padding:8px;background:#0f1218;color:#e8edf7;border:1px solid var(--line);border-radius:10px}
 .hknum{min-width:34px;max-width:64px;color:#9aa6bf;font-size:12px;text-align:center;line-height:1.2}
 .hkrow input{background:#0f1218;color:#e8edf7}
 .hkrow input::placeholder{color:#6b7591}
@@ -239,7 +243,10 @@ onAuthStateChanged(auth,u=>{
 // Enquanto você digita num formulário, não redesenha a tela (senão o texto some)
 document.addEventListener("input",e=>{
   if(e.target.closest&&e.target.closest("#app"))editando=true;
-  if(e.target.dataset&&e.target.dataset.hk){ saveHk(setHk(e.target.dataset.hk,e.target.value)); }
+  if(e.target.dataset&&e.target.dataset.hk){
+    const p=e.target.dataset.hk, v=p.endsWith(".linha")?(parseInt(e.target.value,10)||""):e.target.value;
+    saveHk(setHk(p,v));
+  }
 });
 document.addEventListener("change",e=>{
   if(e.target.dataset&&e.target.dataset.mv){
@@ -699,6 +706,7 @@ let hkTimer=null;
 function saveHk(ev){
   clearTimeout(hkTimer);
   hkTimer=setTimeout(()=>{
+    syncMfs(S.hk[ev]);
     setDoc(doc(db,"hk",ev),clean(S.hk[ev])).catch(err=>toast("Erro ao salvar: "+err.code));
   },400);
 }
@@ -714,11 +722,32 @@ async function confirmaAcao(key,fn){
   await fn();
 }
 
+function nomeDeHk(d,p){ return caminhosHk(d).find(x=>x[0]===p)?.[1]||p; }
+
+function badgesHk(d){
+  const m={};
+  d.mfs.forEach(mf=>mf.cores.forEach((c,ci)=>{
+    if(c.hack&&c.linha) m[`${c.hack}|${c.linha}`]=`${mf.nome} · ${MF_CORES[ci]||ci+1}`;
+  }));
+  return m;
+}
+
+function syncMfs(d){
+  d.mfs.forEach(m=>m.cores.forEach(c=>{
+    if(!c.hack||!c.linha||!String(c.dest||"").trim()) return;
+    try{
+      const arr=getPath(d,c.hack);
+      const t=arr&&arr[c.linha-1];
+      if(t) t.dest=c.dest;
+    }catch(_){}
+  }));
+}
+
 function linhasHk(path,arr,rot){
-  const adm=isAdmin();
+  const adm=isAdmin(), badges=badgesHk(hkDo());
   return arr.map((c,i)=>{
-    const st=c.st||"";
-    return `<div class="hkrow${st==="ok"?" boa":st==="falha"?" falha":""}">
+    const st=c.st||"", bd=badges[`${path}|${i+1}`];
+    return `<div class="hkrow${bd?" mfhl":""}${st==="ok"?" boa":st==="falha"?" falha":""}">
       ${adm?`<button class="mini stbtn" data-a="hkStatus" data-v="${path}|${i}" title="${TXT_ST[st]}" aria-label="Status: ${TXT_ST[st]}">${ICO_ST[st]}</button>`:`<span class="stico">${ICO_ST[st]}</span>`}
       <span class="hknum">${esc(rot?rot[i]:String(i+1))}</span>
       ${adm?`<input data-hk="${path}.${i}.dest" value="${esc(c.dest)}" placeholder="Destino">
@@ -727,6 +756,24 @@ function linhasHk(path,arr,rot){
         <button class="mini" data-a="hkMove" data-v="${path}|${i}|1" aria-label="Descer">▼</button>
         <button class="mini perigo" data-a="hkDelRow" data-v="${path}|${i}" aria-label="Excluir canal">✕</button>`
       :`<span class="${temDest(c)?"":"mut"}">${esc(c.dest)||"— sem destino —"}${c.obs?` <small class="mut">(${esc(c.obs)})</small>`:""}</span>`}
+      ${bd?`<small class="badge-mf">🔗 ${esc(bd)}</small>`:""}
+    </div>`;
+  }).join("");
+}
+
+function linhasMfHk(path,arr,d){
+  const adm=isAdmin();
+  const alvos=caminhosHk(d).filter(([p])=>!p.startsWith("mfs."));
+  return arr.map((c,i)=>{
+    const st=c.st||"", hk=c.hack||"";
+    return `<div class="hkrow mfrow${st==="ok"?" boa":st==="falha"?" falha":""}">
+      ${adm?`<button class="mini stbtn" data-a="hkStatus" data-v="${path}|${i}" title="${TXT_ST[st]}" aria-label="Status: ${TXT_ST[st]}">${ICO_ST[st]}</button>`:`<span class="stico">${ICO_ST[st]}</span>`}
+      <span class="hknum">${esc(MF_CORES[i]||String(i+1))}</span>
+      ${adm?`<input data-hk="${path}.${i}.dest" value="${esc(c.dest)}" placeholder="Destino (ex: House)">
+        <select data-hk="${path}.${i}.hack" class="alvo"><option value="">— hack —</option>${alvos.map(([p,n])=>`<option value="${p}"${p===hk?" selected":""}>${esc(n)}</option>`).join("")}</select>
+        <input class="linha" type="number" min="1" data-hk="${path}.${i}.linha" value="${esc(c.linha||"")}" placeholder="linha">
+        <button class="mini perigo" data-a="hkDelRow" data-v="${path}|${i}" aria-label="Excluir via">✕</button>`
+      :`<span>${esc(c.dest)||"— sem destino —"}${hk?` <small class="mut">→ ${esc(nomeDeHk(d,hk))} linha ${c.linha||"?"}</small>`:""}</span>`}
     </div>`;
   }).join("");
 }
@@ -749,26 +796,33 @@ function cardHk(path,titulo,arr,info,delKey,d,rot){
   const ok=arr.filter(c=>c.st==="ok").length, falha=arr.filter(c=>c.st==="falha").length;
   return `<div class="card"><div class="tt"><b>${esc(titulo)}</b><span class="qtd">${arr.filter(temDest).length}/${arr.length}${ok||falha?` · 🟢${ok} 🔴${falha}`:""}</span></div>
     <small class="mut">${esc(info)}</small>
-    ${linhasHk(path,arr,rot)}
+    ${delKey.startsWith("mfs|")?linhasMfHk(path,arr,d):linhasHk(path,arr,rot)}
     ${rodapeHk(path,d)}
     ${adm?`<div class="row" style="margin-top:10px"><button class="perigo" data-a="hkDelHack" data-v="${delKey}">Excluir ${esc(titulo)}</button></div>`:""}</div>`;
 }
 
 function cardAdicionar(){
+  const d=hkDo();
+  const alvos=caminhosHk(d).filter(([p])=>!p.startsWith("mfs."));
   return `<div class="card"><b>Adicionar hack</b>
-    <p><small class="mut">Escolha o tipo, dê um nome e a quantidade de canais. Você pode colar nomes depois.</small></p>
+    <p><small class="mut">Escolha o tipo e o nome. Para MF, diga o hack onde ela fica e a linha da primeira via. As vias seguintes entram nas linhas seguintes, e cada uma pode ser ajustada depois.</small></p>
     <select id="ahTipo" style="width:100%;margin-top:8px">
       <option value="rack">Rack</option><option value="energia">Rack de energia</option>
       <option value="cvt">CVT</option><option value="mf">MF / IMF (multicabo)</option></select>
     <input id="ahNome" type="text" placeholder="Nome (ex: Rack L, CVT Principal, MF 1)" style="margin-top:6px">
     <input id="ahQtd" type="number" min="1" max="200" placeholder="Quantos canais? (vazio = 24 rack, 16 CVT, 6 MF)" style="margin-top:4px">
-    <select id="ahBackup" style="width:100%;margin-top:4px"><option value="principal">CVT principal</option><option value="backup">CVT backup</option></select>
+    <div style="margin-top:6px"><small class="mut">Só para MF:</small>
+      <select id="ahHack" style="width:100%;margin-top:4px"><option value="">— em qual hack fica —</option>${alvos.map(([p,n])=>`<option value="${p}">${esc(n)}</option>`).join("")}</select>
+      <input id="ahInicio" type="number" min="1" placeholder="Linha da primeira via (ex: 5)" style="margin-top:4px">
+    </div>
+    <select id="ahBackup" style="width:100%;margin-top:6px"><option value="principal">CVT principal</option><option value="backup">CVT backup</option></select>
     <input id="ahFibra" type="text" placeholder="Fibra / origem da CVT (opcional)" style="margin-top:4px">
     <div class="row" style="margin-top:10px"><button data-a="hkAddHack">Adicionar</button></div></div>`;
 }
 
 function telaRacks(){
   const adm=isAdmin(), modo=view.hkModo||"mapa", d=hkDo();
+  syncMfs(d);
   const abas=[["mapa","Mapa"],["relatorio","Relatório"]].concat(adm?[["colar","Colar lista"]]:[]);
   const barra=`<div class="row wrap" style="margin:8px 0">${abas.map(([k,n])=>`<span class="chip${modo===k?" on":""}" data-a="hkModo" data-v="${k}">${n}</span>`).join("")}</div>`;
   if(modo==="colar") return barra+telaColarHk();
@@ -883,7 +937,8 @@ function textoRelHk(d){
     const dd=String(it.dest||"").trim(); if(!dd) pend++;
     const o=String(it.obs||"").trim();
     const s=it.st==="ok"?" [FUNCIONA]":it.st==="falha"?" [PROBLEMA]":"";
-    L.push(`  ${rot} - ${dd||"[PENDENTE]"}${o?`  (${o})`:""}${s}`);
+    const ref=it.hack&&it.linha?` → ${nomeDeHk(d,it.hack)} linha ${it.linha}`:"";
+    L.push(`  ${rot} - ${dd||"[PENDENTE]"}${o?`  (${o})`:""}${s}${ref}`);
   };
   L.push("MAPA DE HACK","");
   racksDo(d).forEach(([k,n])=>{
@@ -1125,7 +1180,11 @@ document.addEventListener("click",async e=>{
         q=Math.min(q,200);
         const d=cloneHk();
         if(tipo==="cvt") d.cvts.push({nome,tipo:$("#ahBackup").value,fibra:$("#ahFibra").value.trim(),vias:vazioHk(q)});
-        else if(tipo==="mf") d.mfs.push({nome,cores:vazioHk(q)});
+        else if(tipo==="mf"){
+          const hk=$("#ahHack").value, ini=parseInt($("#ahInicio").value,10)||1;
+          const cores=vazioHk(q).map((c,i)=>({...c, hack:hk, linha:hk?ini+i:""}));
+          d.mfs.push({nome,cores});
+        }
         else { const k=novaChave(nome,d); d.racks[k]=vazioHk(q); d.rnomes[k]=nome; }
         S.hk[view.ev]=d; saveHk(view.ev); toast(`${nome} adicionado`); render();
         break;
