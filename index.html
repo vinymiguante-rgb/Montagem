@@ -177,10 +177,11 @@ const ANTIGAS=[
 
 let user=null, listening=false, pronto=false, pendingDel=null, pendingFoto=null, pendingFotoEv=null, draftCor=null;
 let editando=false, pendRender=false;
-let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{},hk:{}};
+let S={pe:{},ev:{},mo:{},tk:{},mat:{},pos:{},hk:{},es:{itens:{},kits:{},loc:{}}};
 let watchId=null, autoGps=false;
 let view={tela:"home",ev:null,aba:"montagem",editEv:false,perfil:false,editResp:null,filtro:"todas",hkModo:"mapa",hkPrev:null,hkTexto:""};
 let confirmaKey=null;
+let esAba="itens", esEtiq=null, esIni=null, esFim=null;
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -277,7 +278,14 @@ function ouvir(){
     ouvirFilhos(); render();
   },erro);
   onSnapshot(collection(db,"mo"),s=>{S.mo={};s.forEach(d=>S.mo[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_itens"),s=>{S.es.itens={};s.forEach(d=>S.es.itens[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_kits"),s=>{S.es.kits={};s.forEach(d=>S.es.kits[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_loc"),s=>{S.es.loc={};s.forEach(d=>S.es.loc[d.id]=d.data());render();},erro);
 }
+
+document.addEventListener("change",e=>{
+  if(e.target.dataset&&e.target.dataset.esd){ if(e.target.dataset.esd==="esIni") esIni=e.target.value; else esFim=e.target.value; render(); }
+});
 
 onAuthStateChanged(auth,u=>{
   user=u;
@@ -392,6 +400,7 @@ function telaHome(){
   h+=evs.length?`<div class="grid">${evs.map(([id,e])=>`<div class="card evcard" data-a="abrirEv" data-id="${id}">
     ${e.foto?`<img src="${e.foto}" alt="">`:""}
     <div class="in"><b>${esc(e.nome)}</b><br><small>${esc(e.local||"")}</small></div></div>`).join("")}</div>`:`<p class="vazio">Nenhum evento ainda.</p>`;
+  h+=telaEstoque();
   if(isAdmin()) h+=formEvento(null);
   h+=telaEquipe();
   return h;
@@ -722,6 +731,132 @@ function iniciarGPS(){
     pararGPS(); render();
   },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
   return true;
+}
+
+// ===== Estoque (base: Estoque NOW) =====
+const ES_CAT=["Iluminação","Som","Estrutura","Cabos","Móveis","Decoração","Outros"];
+const hojeISO=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const esCodigo=()=>"E"+String(Object.keys(S.es.itens||{}).length+1).padStart(3,"0");
+const esItens=()=>Object.entries(S.es.itens||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+
+function esOcupado(itemId,ini,fim,exceto){
+  let n=0;
+  Object.entries(S.es.loc||{}).forEach(([id,l])=>{
+    if(id===exceto||l.status==="devolvida") return;
+    if(!(l.ini<=fim && l.fim>=ini)) return;
+    n+=Number(l.itens?.[itemId]||0);
+  });
+  return n;
+}
+function esLivre(itemId,ini,fim,exceto){
+  const it=S.es.itens[itemId];
+  return it ? (Number(it.qtd)||0)-esOcupado(itemId,ini,fim,exceto) : 0;
+}
+function esKitMontavel(kitId,ini,fim){
+  const k=S.es.kits[kitId]; if(!k) return 0;
+  return Math.min(...Object.entries(k.itens).map(([id,q])=>Math.floor(esLivre(id,ini,fim)/q)));
+}
+// Converte linhas "nome; qtd" em {itemId: qtd}. Com expandeKits, kits viram itens.
+function esLinhas(texto,expandeKits){
+  const itens={}, ign=[];
+  const achaItem=n=>esItens().find(([,it])=>it.nome.toLowerCase()===n.toLowerCase());
+  texto.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).forEach(linha=>{
+    const m=linha.match(/^(.*?)\s*[;:–-]\s*(\d+)$/);
+    const nome=(m?m[1]:linha).trim(), q=m?+m[2]:1;
+    const item=achaItem(nome);
+    if(item){ itens[item[0]]=(itens[item[0]]||0)+q; return; }
+    const kit=expandeKits&&Object.entries(S.es.kits||{}).find(([,k])=>k.nome.toLowerCase()===nome.toLowerCase());
+    if(kit){ Object.entries(kit[1].itens).forEach(([id,qk])=>itens[id]=(itens[id]||0)+qk*q); return; }
+    ign.push(nome);
+  });
+  return {itens,ign};
+}
+
+function telaEstoque(){
+  const adm=isAdmin();
+  const abas=[["itens","Itens"],["kits","Kits"],["loc","Locações"],["disp","Disponibilidade"]];
+  let h=`<section class="secsec"><h2 class="secao">📦 Estoque</h2>
+    <div class="tabs">${abas.map(([k,n])=>`<button class="${esAba===k?"on":""}" data-a="esAba" data-v="${k}">${n}</button>`).join("")}</div>`;
+  if(esEtiq&&S.es.itens[esEtiq]) h+=esEtiquetaHtml(esEtiq);
+  if(esAba==="itens") h+=esItensHtml(adm);
+  if(esAba==="kits") h+=esKitsHtml(adm);
+  if(esAba==="loc") h+=esLocHtml(adm);
+  if(esAba==="disp") h+=esDispHtml();
+  return h+`</section>`;
+}
+
+function esItensHtml(adm){
+  const itens=esItens();
+  let h=adm?`<div class="card"><b>Novo item</b>
+    <input id="eiNome" type="text" placeholder="Nome (ex: Par de PAR LED)" style="margin-top:8px">
+    <div class="row"><select id="eiCat" style="flex:1">${ES_CAT.map(c=>`<option>${c}</option>`).join("")}</select>
+    <input id="eiQtd" type="number" min="0" placeholder="Qtd total" style="flex:1"></div>
+    <input id="eiLink" type="text" placeholder="Link de referência (opcional)" style="margin-top:6px">
+    <div class="row" style="margin-top:10px"><button data-a="esSalvarItem">Adicionar ao estoque</button></div></div>`:"";
+  h+=itens.length?itens.map(([id,it])=>`<div class="card">
+    <div class="tt"><b>${esc(it.nome)}</b><span class="qtd">${Number(it.qtd)||0} un.</span></div>
+    <small class="mut">${esc(it.cat||"")} · código ${esc(it.codigo||"")}${it.link?` · <a href="${esc(it.link)}" target="_blank" rel="noopener">ver</a>`:""}</small>
+    ${adm?`<div class="row" style="margin-top:8px">
+      <input id="eq_${id}" type="number" min="0" value="${Number(it.qtd)||0}" style="width:110px">
+      <button class="sec" data-a="esQtd" data-v="${id}">Salvar qtd</button>
+      <button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button>
+      <button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div>`:""}
+    </div>`).join(""):`<p class="vazio">Nenhum item no estoque ainda.</p>`;
+  return h;
+}
+
+function esEtiquetaHtml(id){
+  const it=S.es.itens[id];
+  return `<div class="card" style="text-align:center"><b>Etiqueta</b>
+    <p><img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(it.codigo)}" alt="QR ${esc(it.codigo)}" style="background:#fff;padding:8px;border-radius:12px"></p>
+    <h3>${esc(it.nome)}</h3><p><b style="font-size:22px">${esc(it.codigo)}</b></p>
+    <div class="row center" style="margin-top:10px"><button onclick="window.print()">Imprimir</button><button class="sec" data-a="esFecharEtiq">Fechar</button></div></div>`;
+}
+
+function esKitsHtml(adm){
+  const kits=Object.entries(S.es.kits||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
+  const hoje=hojeISO();
+  let h=adm?`<div class="card"><b>Novo kit</b>
+    <input id="ekNome" type="text" placeholder="Nome do kit (ex: Kit Palco Pequeno)" style="margin-top:8px">
+    <label>Itens (uma linha por item: nome; quantidade)</label>
+    <textarea id="ekItens" rows="5" placeholder="Par de PAR LED; 4&#10;Tripé; 2"></textarea>
+    <input id="ekPreco" type="number" min="0" step="0.01" placeholder="Preço do kit (opcional)" style="margin-top:6px">
+    <div class="row" style="margin-top:10px"><button data-a="esSalvarKit">Salvar kit</button></div></div>`:"";
+  h+=kits.length?kits.map(([id,k])=>`<div class="card"><div class="tt"><b>${esc(k.nome)}</b>
+    <span class="qtd">montável hoje: ${esKitMontavel(id,hoje,hoje)}</span></div>
+    <small class="mut">${Object.entries(k.itens).map(([i,q])=>`${esc(S.es.itens[i]?.nome||"item removido")} × ${q}`).join(" · ")}${k.preco?` · R$ ${Number(k.preco).toFixed(2)}`:""}</small>
+    ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="esDelKit" data-v="${id}">Excluir kit</button></div>`:""}</div>`).join(""):`<p class="vazio">Nenhum kit ainda.</p>`;
+  return h;
+}
+
+function esLocHtml(adm){
+  const hoje=hojeISO();
+  const locs=Object.entries(S.es.loc||{}).sort((a,b)=>(b[1].ini||"").localeCompare(a[1].ini||""));
+  let h=adm?`<div class="card"><b>Nova locação</b>
+    <input id="elCliente" type="text" placeholder="Cliente / evento" style="margin-top:8px">
+    <div class="row"><input id="elIni" type="date" value="${hoje}" style="flex:1"><input id="elFim" type="date" value="${hoje}" style="flex:1"></div>
+    <label>Itens ou kits (uma linha cada: nome; quantidade)</label>
+    <textarea id="elItens" rows="5" placeholder="Par de PAR LED; 4&#10;Kit Palco Pequeno; 1"></textarea>
+    <div class="row" style="margin-top:10px"><button data-a="esSalvarLoc">Reservar</button></div>
+    <p><small class="mut">O app só aceita a locação se houver saldo livre em todo o período.</small></p></div>`:"";
+  h+=locs.length?locs.map(([id,l])=>`<div class="card"><div class="tt"><b>${esc(l.cliente)}</b>
+    <span class="qtd">${l.status==="devolvida"?"devolvida":"ativa"}</span></div>
+    <small class="mut">${esc(l.ini)} → ${esc(l.fim)}</small>
+    <p><small>${Object.entries(l.itens||{}).map(([i,q])=>`${esc(S.es.itens[i]?.nome||"item removido")} × ${q}`).join(" · ")}</small></p>
+    ${adm?`<div class="row" style="margin-top:8px">${l.status!=="devolvida"?`<button data-a="esDevolver" data-v="${id}">Registrar devolução</button>`:""}<button class="perigo" data-a="esDelLoc" data-v="${id}">Excluir</button></div>`:""}</div>`).join(""):`<p class="vazio">Nenhuma locação ainda.</p>`;
+  return h;
+}
+
+function esDispHtml(){
+  const ini=esIni||hojeISO(), fim=esFim||ini;
+  const itens=esItens();
+  return `<div class="card"><b>Disponibilidade por período</b>
+    <div class="row" style="margin-top:8px"><input type="date" value="${ini}" data-esd="esIni" style="flex:1"><input type="date" value="${fim}" data-esd="esFim" style="flex:1"></div>
+    <div style="margin-top:10px">${itens.length?itens.map(([id,it])=>{
+      const livre=esLivre(id,ini,fim), tot=Number(it.qtd)||0;
+      return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(it.nome)}</span>
+        <small class="mut">total ${tot}</small><span class="qtd" style="color:${livre>0?"#86efac":"#fca5a5"}">livre ${livre}</span></div>`;
+    }).join(""):`<small class="mut">Cadastre itens primeiro.</small>`}</div></div>`;
 }
 
 // ===== Racks, CVTs e MFs (mapa de hack) =====
@@ -1233,6 +1368,44 @@ document.addEventListener("click",async e=>{
         break;
       }
       case "hkModo": view.hkModo=v; render(); break;
+      case "esAba": esAba=v; render(); break;
+      case "esSalvarItem": {
+        const nome=$("#eiNome").value.trim();
+        if(!nome){ toast("Dê um nome ao item"); break; }
+        const qtd=Math.max(0,parseInt($("#eiQtd").value,10)||0);
+        await salvar("es_itens",crypto.randomUUID(),{nome,cat:$("#eiCat").value,qtd,link:$("#eiLink").value.trim(),codigo:esCodigo()});
+        toast("Item adicionado"); break;
+      }
+      case "esQtd": {
+        const qtd=Math.max(0,parseInt($("#eq_"+v).value,10)||0);
+        await updateDoc(doc(db,"es_itens",v),{qtd}); toast("Quantidade atualizada"); break;
+      }
+      case "esDelItem": await confirmaAcao("esi:"+v, async()=>{ await deleteDoc(doc(db,"es_itens",v)); toast("Item excluído"); }); break;
+      case "esEtiqueta": esEtiq=v; render(); break;
+      case "esFecharEtiq": esEtiq=null; render(); break;
+      case "esSalvarKit": {
+        const nome=$("#ekNome").value.trim();
+        if(!nome){ toast("Dê um nome ao kit"); break; }
+        const {itens,ign}=esLinhas($("#ekItens").value);
+        if(!Object.keys(itens).length){ toast("Informe os itens do kit"); break; }
+        if(ign.length){ toast("Não encontrei: "+ign.join(", ")); break; }
+        await salvar("es_kits",crypto.randomUUID(),{nome,itens,preco:parseFloat($("#ekPreco").value)||0});
+        toast("Kit salvo"); break;
+      }
+      case "esDelKit": await confirmaAcao("esk:"+v, async()=>{ await deleteDoc(doc(db,"es_kits",v)); toast("Kit excluído"); }); break;
+      case "esSalvarLoc": {
+        const cliente=$("#elCliente").value.trim(), ini=$("#elIni").value, fim=$("#elFim").value;
+        if(!cliente||!ini||!fim||fim<ini){ toast("Preencha cliente e um período válido"); break; }
+        const {itens,ign}=esLinhas($("#elItens").value, true);
+        if(ign.length){ toast("Não encontrei: "+ign.join(", ")); break; }
+        if(!Object.keys(itens).length){ toast("Informe os itens da locação"); break; }
+        const falta=Object.entries(itens).filter(([id,q])=>q>esLivre(id,ini,fim)).map(([id,q])=>`${S.es.itens[id].nome} (livre ${esLivre(id,ini,fim)}, pedido ${q})`);
+        if(falta.length){ toast("Sem estoque: "+falta.join("; ")); break; }
+        await salvar("es_loc",crypto.randomUUID(),{cliente,ini,fim,itens,status:"ativa",criadoEm:Date.now()});
+        toast("Locação salva"); break;
+      }
+      case "esDevolver": await updateDoc(doc(db,"es_loc",v),{status:"devolvida"}); toast("Devolução registrada"); break;
+      case "esDelLoc": await confirmaAcao("esl:"+v, async()=>{ await deleteDoc(doc(db,"es_loc",v)); toast("Locação excluída"); }); break;
       case "hkAddHack": {
         const tipo=$("#ahTipo").value, nome=$("#ahNome").value.trim();
         if(!nome){ toast("Dê um nome ao hack"); break; }
